@@ -167,6 +167,8 @@ npm run deploy
 - **GitHub Pages (main site):** https://mcricenti.github.io/atlas-daily/ — rebuilt automatically on every push
   to `main` by `.github/workflows/pages.yml`.
 
+- **Cloudflare Pages (`atlas-daily`):** builds `main` on every push with build command `BASE_PATH=/ npm run build`
+  and output folder `dist` (`BASE_PATH=/` serves the app from the root instead of `/atlas-daily/`).
 - **Old Cloudflare copies** (`colossal-plough`, `wirehaired-jingle` workers.dev addresses) stopped updating in
   November and keep their own separate progress. Use GitHub Pages on every tablet.
 
