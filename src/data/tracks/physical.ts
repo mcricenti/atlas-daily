@@ -335,7 +335,7 @@ const DESERTS: Feature[] = [
     name: 'Mojave Desert',
     kind: 'desert',
     countries: ['na-usa'],
-    states: ['us-ca', 'us-nv', 'us-az', 'us-ut'],
+    states: ['us-ca', 'us-nv', 'us-az'],
     continent: 'cont-na',
     box: [-126, 42, -106, 30],
     area: [[-118.5, 35.2], [-117, 36.3], [-115.5, 36.8], [-114, 36.3], [-114.2, 35], [-115.5, 34], [-117.5, 34.3]],
@@ -417,7 +417,7 @@ function featureItem(f: Feature, all: Feature[], unitId: string): TrackItem {
           const place = pick(tie.inside)
           const wrong = sameKind.filter((o) => !(o.states ?? []).includes(place.id) && !o.countries.includes(place.id))
           return {
-            prompt: `Which ${words.what} is in ${placeName(place)}?`,
+            prompt: `Which ${words.what} ${f.kind === 'river' ? 'flows through' : 'is in'} ${placeName(place)}?`,
             answer: f.name,
             choices: withChoices(f.name, wrong.map((o) => o.name)),
             explain: `${capitalize(theFeature(f))} ${words.verb} ${placeName(place)}.`,
