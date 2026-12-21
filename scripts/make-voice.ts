@@ -14,6 +14,11 @@
  *                                 (mp3/m4a/wav); then set MINIMAX_VOICE_ID=dadvoice01
  *   npm run voice -- --sample     record 3 lines so you can listen first
  *   npm run voice -- --go         record every missing line
+ *   add --tours-only to record just the place tours (fewer lines, lower cost)
+ *
+ * Or skip the setup: in GitHub, add the secrets MINIMAX_API_KEY and MINIMAX_VOICE_ID,
+ * then run the "Record narration" workflow (Actions tab). It opens a pull request
+ * with the clips.
  *
  * Clips go to public/voice/<key>.mp3 and are listed in public/voice/manifest.json.
  * Running it again only records lines that are new or changed.
@@ -25,6 +30,7 @@ import { FACTS } from '../src/data/curriculum'
 import { buildAtlas, centerLonFor, isUsFact } from '../src/lib/geoData'
 import { narrationLines, tourContextFor } from '../src/lib/tour'
 import { speakableText, voiceKey } from '../src/lib/voiceKey'
+import { placeVoiceLines } from '../src/lib/voiceLines'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const voiceDir = join(root, 'public', 'voice')
@@ -59,6 +65,10 @@ function allLines(): string[] {
     const kind = isUsFact(fact) ? 'us' : 'world'
     const atlas = buildAtlas(topo[kind], kind, centerLonFor(fact))
     for (const line of narrationLines(fact, tourContextFor(atlas, fact))) lines.add(line)
+  }
+  // Questions, answer choices and the 🔊 buttons in lessons and map games.
+  if (!args.has('--tours-only')) {
+    for (const fact of FACTS) for (const line of placeVoiceLines(fact)) lines.add(line)
   }
   return [...lines]
 }
@@ -110,7 +120,8 @@ async function record(text: string): Promise<Buffer> {
         text: speakableText(text),
         stream: false,
         voice_setting: { voice_id: VOICE_ID, speed: 0.95, vol: 1, pitch: 0 },
-        audio_setting: { format: 'mp3', sample_rate: 32000, bitrate: 64000, channel: 1 },
+        // 32 kbps mono keeps ~6,000 clips around 75 MB, plenty for one speaking voice.
+        audio_setting: { format: 'mp3', sample_rate: 24000, bitrate: 32000, channel: 1 },
       })
       const hex = json.data?.audio
       if (!hex) throw new Error('No audio in the response')

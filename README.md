@@ -18,6 +18,14 @@ Progressive path:
 8. Oceania & rest-of-world countries & capitals
 9. Rivers, mountains & landmarks
 
+**Starter path for younger explorers (about 4–6):** tick "Younger explorer" when adding a child, or pick
+"Starter" under their settings in Grown-ups. They learn the 7 continents, then the 5 oceans, then
+"Our Home State" (the home state picked in Grown-ups and up to three states next door), and then join the
+trail above. The starter stops reuse the same continent, ocean and state places, so nothing is learned twice
+and switching paths keeps all progress. Without a home state the home stop is skipped (and offered again once
+one is picked). Logic: `STARTER_UNITS` in `src/data/curriculum-types.ts`, `factsForUnit` and `trailUnits` in
+`src/data/curriculum.ts`, `nextUnitId` and `setTrack` in `src/lib/storage.ts`.
+
 Disputed places (Taiwan, Palestine, Kosovo, Western Sahara) and territories of other countries are left out.
 The extra countries live in `src/data/curriculum-facts-more.ts`.
 
@@ -74,10 +82,25 @@ Inspired by strong patterns from apps like Yonder, US States Trainer, Geo Touch,
 - **Memory tricks** for all 50 state capitals (`src/data/memoryHooks.ts`), shown in tours and after a miss.
 - **Flags** for every country (`public/flags`, from the MIT-licensed flag-icons project).
 
-### Narration in your own voice (MiniMax)
+### Narration in a real voice (MiniMax)
 
-Tours play recorded clips from `public/voice/` when they exist and fall back to the device voice otherwise.
-To record the narration (~1,140 lines, ~99k characters) in a MiniMax voice:
+Tours, lesson questions, answer choices (read one by one) and the 🔊 buttons play recorded clips from
+`public/voice/` when they exist, and fall back to the device voice otherwise. Lines that change every time
+(for example road-trip questions naming two random neighbors) always use the device voice.
+`src/lib/voiceLines.ts` lists the question lines; `npm run voice` counts what's missing (about 6,200 lines,
+265k characters, roughly $16 with `speech-2.8-turbo`; `--tours-only` is about 156k characters).
+
+**Easiest: record in GitHub Actions (no setup on your computer).**
+
+1. Make a MiniMax API key at https://platform.minimax.io (Account → API Keys) and add some balance.
+   Pick a voice: a built-in one (`npm run voice -- --voices` lists them, or see MiniMax's voice library),
+   or clone your own voice in MiniMax.
+2. In GitHub: Settings → Secrets and variables → Actions → add `MINIMAX_API_KEY` and `MINIMAX_VOICE_ID`.
+3. Actions → **Record narration** → Run workflow with **sample** first (3 clips attached to the run to
+   listen to), then **all**. It opens a pull request with the clips; merging it puts the voice live.
+   Run it again any time lines change; it only records what's new.
+
+**Or on your computer:**
 
 1. Get an API key at https://platform.minimax.io (Account → API Keys) and add some balance.
 2. Create `.env.local` in the project folder (it is git-ignored):
@@ -92,6 +115,41 @@ To record the narration (~1,140 lines, ~99k characters) in a MiniMax voice:
    - `npm run voice -- --sample` — records 3 lines to listen to
    - `npm run voice -- --go` — records everything missing (safe to re-run; only new or changed lines)
 4. Commit `public/voice` and push; GitHub Pages redeploys with your voice.
+
+### Cloud saving
+
+Grown-ups → **Cloud saving** → Turn on. The tablet gets a 16-character family code; type it on each other
+tablet (Grown-ups → Cloud saving → Join) to link it. When joining, explorers with the same name on both
+tablets are combined, so separate progress made before linking is merged, not lost. Progress then follows each
+child to any linked tablet, and Safari clearing a website's storage can't lose it: open the app, join with the
+code, and everything comes back. Progress is still kept on the tablet, so lessons work offline and sync later.
+
+- Syncs when the app opens, comes back on screen, gets internet back, and a few seconds after progress changes.
+- Two tablets used at the same time never overwrite each other: copies are merged (`src/lib/merge.ts`),
+  keeping every place learned, every answer and the furthest unit. A reset or "undo today" wins over older copies.
+- The family code is the only key. The server keeps a hash of it, never the code. Backups don't include it.
+  "Delete cloud copy" removes the family's data from the server.
+- Server: a Cloudflare Pages Function (`functions/api/[[path]].ts` → `src/server/syncApi.ts`) with a D1
+  database. The GitHub Pages copy calls the Cloudflare site's API (`VITE_CLOUD_API` in the Pages workflow).
+
+**One-time setup in Cloudflare** (account "Michael.cricenti@gmail.com's Account", where the `atlas-daily`
+Pages project is):
+
+1. Storage & Databases → D1 → **Create database**, name `atlas-daily-db`.
+2. Workers & Pages → **atlas-daily** → Settings → Bindings → **Add** → D1 database: variable name `DB`,
+   database `atlas-daily-db`. Add it for Production (and Preview to try a branch).
+3. Deployments → **Retry deployment** on the latest one (bindings take effect on the next deployment).
+
+The tables are created on first use. Until then, Turn on says cloud saving isn't switched on yet and the app
+works as before.
+
+### Weekly grown-ups report
+
+At the top of Grown-ups, for each child: days practiced, answers and how many were right (compared with the
+week before), places learned this week, the weekly challenge, what's coming up (current unit, the next new
+places, how many reviews are due), and places missed twice or more in the last two weeks. **Copy as text** to
+paste into a note or message, or **Print**. The Grown-ups button on Home says when a new week's report is
+ready. Logic: `src/lib/weeklyReport.ts`.
 
 ### Grown-ups page
 
@@ -110,7 +168,8 @@ The app asks the browser to keep that storage (`src/lib/persist.ts`), never over
 and nudges a grown-up to download a backup file every 30 days. Safari can erase a website's storage after
 7 days without a visit when it's used in a browser tab, so add it to the home screen.
 
-Tests: `npm test` (spaced-review rules, clues, country data, saved progress, parent PIN).
+Tests: `npm test` (spaced-review rules, clues, country data, saved progress, parent PIN, starter path, cloud
+saving with two tablets on a real SQLite database, the weekly report, recorded-voice lines).
 
 `src/data/geo/geoFacts.ts` (borders and areas) is generated: `npx tsx scripts/build-geo-facts.ts`.
 

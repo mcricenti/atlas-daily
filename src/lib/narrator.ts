@@ -140,6 +140,25 @@ export function speakLines(lines: string[]): () => void {
   }
 }
 
+/** True when this exact line has a recorded clip. */
+export function hasRecording(text: string): boolean {
+  return Boolean(recorded?.has(voiceKey(text)))
+}
+
+/**
+ * How to say a question's answer choices. With recorded clips for each choice,
+ * they are played one after another ("Ohio", "Texas", "or Maine?") in the
+ * recorded voice; otherwise the tablet's voice reads them as one line.
+ */
+export function spokenChoices(choices: string[]): string[] {
+  if (!choices.length) return []
+  const one =
+    choices.length === 1
+      ? [`${choices[0]}?`]
+      : [...choices.slice(0, -1), `or ${choices[choices.length - 1]}?`]
+  return one.every(hasRecording) ? one : [choicesLine(choices)]
+}
+
 /** Answer choices as one spoken line: "Ohio, Texas, Utah, or Maine?" */
 export function choicesLine(choices: string[]): string {
   if (choices.length === 0) return ''

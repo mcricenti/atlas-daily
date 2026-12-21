@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { recordedClipKeys } from '../lib/narrator'
 import { CloudSaving } from './CloudSaving'
 import { WeeklyReportCard } from './WeeklyReportCard'
 import { FACTS, factsForUnit, getUnit, homeStateChoices, isStarterUnit, trailUnits } from '../data/curriculum'
@@ -657,6 +658,11 @@ function AudioControls() {
       </div>
       <p className="mt-2 text-xs font-semibold text-ocean-700">
         Reading questions and answers aloud is set for each child under their settings above.
+      </p>
+      <p className="mt-1 text-xs font-semibold text-ocean-700">
+        {recordedClipKeys().length
+          ? `Recorded voice: ${recordedClipKeys().length.toLocaleString()} lines are played in a real voice; anything else uses this tablet’s voice.`
+          : 'Voice: this tablet’s built-in voice. A real recorded voice can be added (see “Recorded voice” in the app’s README).'}
       </p>
     </Card>
   )
