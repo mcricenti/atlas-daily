@@ -7,10 +7,10 @@ export const FACTS_US: GeoFact[] = [
   state('ME', 'Maine', 'Augusta', 'us-northeast', 'Northeastern tip of the U.S., famous for lobsters and rocky coast.', { x: 92, y: 18 }, ['New Hampshire'], 1_395_722),
   state('NH', 'New Hampshire', 'Concord', 'us-northeast', 'Small New England state between Maine and Vermont.', { x: 88, y: 22 }, ['Maine', 'Vermont', 'Massachusetts'], 1_402_054),
   state('VT', 'Vermont', 'Montpelier', 'us-northeast', 'Green Mountain state on Canada’s border.', { x: 84, y: 20 }, ['New Hampshire', 'New York', 'Massachusetts'], 647_464),
-  state('MA', 'Massachusetts', 'Boston', 'us-northeast', 'Home of the Boston Tea Party and Cape Cod.', { x: 90, y: 28 }, ['New Hampshire', 'Vermont', 'New York', 'Connecticut', 'Rhode Island'], 7_001_399),
+  state('MA', 'Massachusetts', 'Boston', 'us-northeast', 'Where the Pilgrims landed at Plymouth Rock, and home of Cape Cod.', { x: 90, y: 28 }, ['New Hampshire', 'Vermont', 'New York', 'Connecticut', 'Rhode Island'], 7_001_399),
   state('RI', 'Rhode Island', 'Providence', 'us-northeast', 'The smallest U.S. state.', { x: 92, y: 32 }, ['Massachusetts', 'Connecticut'], 1_095_962),
   state('CT', 'Connecticut', 'Hartford', 'us-northeast', 'Between New York and Rhode Island on Long Island Sound.', { x: 88, y: 34 }, ['New York', 'Massachusetts', 'Rhode Island'], 3_617_176),
-  state('NY', 'New York', 'Albany', 'us-northeast', 'Empire State — Niagara Falls and New York City.', { x: 80, y: 28 }, ['Pennsylvania', 'New Jersey', 'Connecticut', 'Massachusetts', 'Vermont'], 19_571_216),
+  state('NY', 'New York', 'Albany', 'us-northeast', 'Empire State — home of Niagara Falls and the Statue of Liberty.', { x: 80, y: 28 }, ['Pennsylvania', 'New Jersey', 'Connecticut', 'Massachusetts', 'Vermont'], 19_571_216),
   state('NJ', 'New Jersey', 'Trenton', 'us-northeast', 'Between New York City and Philadelphia.', { x: 84, y: 38 }, ['New York', 'Pennsylvania', 'Delaware'], 9_290_841),
   state('PA', 'Pennsylvania', 'Harrisburg', 'us-northeast', 'Keystone State — Philadelphia and Pittsburgh.', { x: 76, y: 36 }, ['New York', 'New Jersey', 'Delaware', 'Maryland', 'West Virginia', 'Ohio'], 12_961_683),
   state('DE', 'Delaware', 'Dover', 'us-northeast', 'First state to ratify the Constitution.', { x: 82, y: 42 }, ['Maryland', 'New Jersey', 'Pennsylvania'], 1_031_890),
@@ -18,13 +18,13 @@ export const FACTS_US: GeoFact[] = [
 
   // Southeast
   state('VA', 'Virginia', 'Richmond', 'us-southeast', 'Home to Colonial Williamsburg and the Blue Ridge.', { x: 76, y: 48 }, ['Maryland', 'West Virginia', 'Kentucky', 'Tennessee', 'North Carolina'], 8_715_698),
-  state('WV', 'West Virginia', 'Charleston', 'us-southeast', 'Mountain state carved from Virginia.', { x: 72, y: 44 }, ['Pennsylvania', 'Maryland', 'Virginia', 'Kentucky', 'Ohio'], 1_770_071),
+  state('WV', 'West Virginia', 'Charleston', 'us-southeast', 'Mountain State that split from its neighbor during the Civil War.', { x: 72, y: 44 }, ['Pennsylvania', 'Maryland', 'Virginia', 'Kentucky', 'Ohio'], 1_770_071),
   state('NC', 'North Carolina', 'Raleigh', 'us-southeast', 'Outer Banks and Great Smoky Mountains.', { x: 78, y: 54 }, ['Virginia', 'Tennessee', 'South Carolina', 'Georgia'], 10_835_491),
   state('SC', 'South Carolina', 'Columbia', 'us-southeast', 'Palmetto State on the Atlantic.', { x: 76, y: 60 }, ['North Carolina', 'Georgia'], 5_373_555),
-  state('GA', 'Georgia', 'Atlanta', 'us-southeast', 'Peach State — Atlanta is a major hub.', { x: 72, y: 64 }, ['South Carolina', 'North Carolina', 'Tennessee', 'Alabama', 'Florida'], 11_029_227),
+  state('GA', 'Georgia', 'Atlanta', 'us-southeast', 'Peach State — it grows more peanuts than any other state.', { x: 72, y: 64 }, ['South Carolina', 'North Carolina', 'Tennessee', 'Alabama', 'Florida'], 11_029_227),
   state('FL', 'Florida', 'Tallahassee', 'us-southeast', 'Peninsula pointing into the Caribbean.', { x: 74, y: 78 }, ['Georgia', 'Alabama'], 22_610_726),
   state('AL', 'Alabama', 'Montgomery', 'us-southeast', 'Heart of Dixie between Mississippi and Georgia.', { x: 66, y: 66 }, ['Mississippi', 'Tennessee', 'Georgia', 'Florida'], 5_108_468),
-  state('MS', 'Mississippi', 'Jackson', 'us-southeast', 'Named for the mighty Mississippi River.', { x: 60, y: 66 }, ['Louisiana', 'Arkansas', 'Tennessee', 'Alabama'], 2_939_690),
+  state('MS', 'Mississippi', 'Jackson', 'us-southeast', 'Magnolia State, tucked between Louisiana and Alabama.', { x: 60, y: 66 }, ['Louisiana', 'Arkansas', 'Tennessee', 'Alabama'], 2_939_690),
   state('LA', 'Louisiana', 'Baton Rouge', 'us-southeast', 'Mississippi River delta and New Orleans.', { x: 56, y: 72 }, ['Texas', 'Arkansas', 'Mississippi'], 4_573_749),
   state('AR', 'Arkansas', 'Little Rock', 'us-southeast', 'Natural State between Missouri and Louisiana.', { x: 56, y: 60 }, ['Missouri', 'Tennessee', 'Mississippi', 'Louisiana', 'Texas', 'Oklahoma'], 3_067_732),
   state('TN', 'Tennessee', 'Nashville', 'us-southeast', 'Long east–west state — Music City.', { x: 64, y: 56 }, ['Kentucky', 'Virginia', 'North Carolina', 'Georgia', 'Alabama', 'Mississippi', 'Arkansas', 'Missouri'], 7_126_489),
@@ -50,7 +50,7 @@ export const FACTS_US: GeoFact[] = [
   state('NM', 'New Mexico', 'Santa Fe', 'us-southwest', 'Land of Enchantment — high desert and pueblos.', { x: 34, y: 62 }, ['Arizona', 'Colorado', 'Oklahoma', 'Texas', 'Utah'], 2_114_371),
   state('AZ', 'Arizona', 'Phoenix', 'us-southwest', 'Grand Canyon State.', { x: 26, y: 62 }, ['California', 'Nevada', 'Utah', 'New Mexico'], 7_431_344),
   state('NV', 'Nevada', 'Carson City', 'us-southwest', 'Silver State — Las Vegas and the Sierra edge.', { x: 18, y: 48 }, ['Oregon', 'Idaho', 'Utah', 'Arizona', 'California'], 3_194_176),
-  state('UT', 'Utah', 'Salt Lake City', 'us-southwest', 'Great Salt Lake and red-rock parks.', { x: 28, y: 48 }, ['Idaho', 'Wyoming', 'Colorado', 'Arizona', 'Nevada'], 3_417_734),
+  state('UT', 'Utah', 'Salt Lake City', 'us-southwest', 'Home of Arches and Zion, with red-rock parks everywhere.', { x: 28, y: 48 }, ['Idaho', 'Wyoming', 'Colorado', 'Arizona', 'Nevada'], 3_417_734),
   state('CO', 'Colorado', 'Denver', 'us-southwest', 'Rocky Mountain State — Mile High City.', { x: 36, y: 48 }, ['Wyoming', 'Nebraska', 'Kansas', 'Oklahoma', 'New Mexico', 'Utah'], 5_877_610),
 
   // West

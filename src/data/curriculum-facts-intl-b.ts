@@ -271,7 +271,7 @@ export const FACTS_INTL_B: GeoFact[] = [
     capital: 'Pretoria',
     region: 'Africa',
     unitId: 'africa',
-    clue: 'Southern tip of Africa (legislative capital Cape Town).',
+    clue: 'At the very bottom of the continent, home of Table Mountain.',
     pin: { x: 56, y: 84 },
   },
   {
@@ -281,7 +281,7 @@ export const FACTS_INTL_B: GeoFact[] = [
     capital: 'Kinshasa',
     region: 'Africa',
     unitId: 'africa',
-    clue: 'Huge central African country on the Congo River.',
+    clue: 'Huge rainforest country in the middle of the continent, crossed by the equator.',
     pin: { x: 54, y: 62 },
   },
   {

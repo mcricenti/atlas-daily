@@ -14,7 +14,7 @@ export type QuestionKind =
   | 'name' // clue → pick the place
   | 'capital' // place → pick its capital
   | 'reverse' // capital → pick the place
-  | 'map' // tap the place on a labelled map
+  | 'map' // tap the place among a few highlighted, unnamed places
   | 'flag' // flag → pick the country
   | 'neighbor' // which of these shares a border with it?
   | 'between' // road trip! which place sits between A and B?
@@ -35,6 +35,11 @@ export type LessonStep = {
   choices?: string[]
   /** For map steps: the places that can be tapped */
   mapOptions?: GeoFact[]
+  /**
+   * Show the options' names on the map. Only for practice on the day a place is
+   * first learned; otherwise "Tap Ohio" would just be matching words.
+   */
+  labelled?: boolean
   phaseLabel: string
   /** Shown after answering, to teach something whether right or wrong */
   explain?: string
@@ -281,12 +286,13 @@ export function makeQuestion(
     case 'map':
     case 'blankmap': {
       const own = factsForUnit(fact.unitId).filter((f) => f.id !== fact.id)
-      const options = shuffle([fact, ...shuffle(own).slice(0, 5)])
+      // The no-names map at level 3 also has more places to choose from.
+      const options = shuffle([fact, ...shuffle(own).slice(0, kind === 'blankmap' ? 9 : 5)])
       return {
         ...base,
         prompt:
           kind === 'blankmap'
-            ? `No names this time! Tap ${fact.name}`
+            ? `No names, more places! Tap ${fact.name}`
             : `Tap ${fact.name} on the map`,
         answer: fact.name,
         mapOptions: options,
@@ -376,7 +382,9 @@ export function buildDailySession(explorer: Explorer): LessonStep[] {
   const blocks = newFacts.map((fact) => [
     makeTeach(fact),
     { ...makeQuestion(fact, 'name', 'Practice'), explain: fact.capital ? `Its capital is ${fact.capital}.` : undefined },
-    makeQuestion(fact, fact.capital ? 'capital' : 'map', 'Practice'),
+    fact.capital
+      ? makeQuestion(fact, 'capital', 'Practice')
+      : { ...makeQuestion(fact, 'map', 'Practice'), labelled: true },
   ])
 
   // Warm up with a couple of reviews, then mix new places in between reviews.

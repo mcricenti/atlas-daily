@@ -13,6 +13,8 @@ export type CardState = {
   lapses: number
   introducedAt?: number
   mastered: boolean
+  /** Local day (YYYY-MM-DD) this card's schedule last changed, so it moves at most once a day */
+  lastReviewDay?: string
 }
 
 export type Grade = 0 | 1 | 2 | 3
@@ -35,6 +37,33 @@ export function newCard(factId: string, now = Date.now()): CardState {
 
 export function isDue(card: CardState, now = Date.now()): boolean {
   return card.dueAt <= now
+}
+
+/** Local calendar day, so an evening lesson counts for the right day. */
+export function dayKey(now = Date.now()): string {
+  const d = new Date(now)
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
+
+/**
+ * A right answer only counts as a spaced review when the place is due and has
+ * not already been reviewed today. Extra practice (drills, the weekly
+ * challenge, a second question about a place learned a minute ago) is still
+ * logged, but it can't push a place toward "Mastered" in one sitting.
+ */
+export function countsAsReview(card: CardState, now = Date.now()): boolean {
+  return isDue(card, now) && card.lastReviewDay !== dayKey(now)
+}
+
+/**
+ * Grade one answer. Misses always count (they bring the place back soon);
+ * right answers move the schedule only when `countsAsReview` says so.
+ */
+export function answerCard(card: CardState, grade: Grade, now = Date.now()): CardState {
+  if (grade !== 0 && !countsAsReview(card, now)) return card
+  return { ...reviewCard(card, grade, now), lastReviewDay: dayKey(now) }
 }
 
 export function reviewCard(

@@ -5,11 +5,12 @@
 import { speakableText, voiceKey } from './voiceKey'
 
 const KEY = 'atlas-daily-voice'
-const QUIZ_VOICE_KEY = 'atlas-daily-quiz-voice'
 const BASE = import.meta.env.BASE_URL
 
 let recorded: Set<string> | null = null
 let current: HTMLAudioElement | null = null
+/** Goes up with every new line spoken, so a queued line knows it was interrupted. */
+let speechId = 0
 
 /** Loads the list of recorded clips; call once at startup. */
 export function loadRecordedVoice(): Promise<void> {
@@ -48,22 +49,6 @@ export function saveVoicePref(on: boolean) {
     localStorage.setItem(KEY, on ? 'on' : 'off')
   } catch {
     /* private mode: the preference just won't stick */
-  }
-}
-
-export function loadQuizVoicePref(): boolean {
-  try {
-    return localStorage.getItem(QUIZ_VOICE_KEY) === 'on'
-  } catch {
-    return false
-  }
-}
-
-export function saveQuizVoicePref(on: boolean) {
-  try {
-    localStorage.setItem(QUIZ_VOICE_KEY, on ? 'on' : 'off')
-  } catch {
-    /* private mode */
   }
 }
 
@@ -111,6 +96,7 @@ export function speak(text: string, onEnd: () => void): () => void {
     finished = true
     onEnd()
   }
+  speechId += 1
   stopSpeech()
 
   const key = voiceKey(text)
@@ -129,6 +115,36 @@ export function speak(text: string, onEnd: () => void): () => void {
     finished = true
     stopSpeech()
   }
+}
+
+/**
+ * Speak several lines one after another (e.g. a question, then its answer
+ * choices). Anything else spoken in the meantime ends the sequence.
+ * Returns a stop function.
+ */
+export function speakLines(lines: string[]): () => void {
+  let stopped = false
+  let stopCurrent: () => void = () => undefined
+  const run = (i: number) => {
+    if (stopped || i >= lines.length) return
+    let mine = 0
+    stopCurrent = speak(lines[i], () => {
+      if (!stopped && speechId === mine) run(i + 1)
+    })
+    mine = speechId
+  }
+  run(0)
+  return () => {
+    stopped = true
+    stopCurrent()
+  }
+}
+
+/** Answer choices as one spoken line: "Ohio, Texas, Utah, or Maine?" */
+export function choicesLine(choices: string[]): string {
+  if (choices.length === 0) return ''
+  if (choices.length === 1) return `${choices[0]}?`
+  return `${choices.slice(0, -1).join(', ')}, or ${choices[choices.length - 1]}?`
 }
 
 /** Fire-and-forget pronunciation helper for quiz prompts and place/capital names. */

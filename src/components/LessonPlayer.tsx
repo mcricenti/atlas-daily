@@ -6,6 +6,7 @@ import { QuizRound } from './games/QuizRound'
 import {
   ensureCard,
   logAnswer,
+  readAloudOn,
   recordSessionComplete,
   trophyFor,
   unitReadyForPlacement,
@@ -22,9 +23,9 @@ import {
   type LessonStep,
   type QuestionKind,
 } from '../lib/session'
-import { loadQuizVoicePref, saveQuizVoicePref, stopSpeech } from '../lib/narrator'
+import { stopSpeech } from '../lib/narrator'
 import { playFanfare } from '../lib/sfx'
-import { reviewCard, type Grade } from '../lib/srs'
+import { answerCard, type Grade } from '../lib/srs'
 import { Confetti } from './Confetti'
 import { PlaceTour } from './PlaceTour'
 import { QuestionView } from './QuestionView'
@@ -88,9 +89,10 @@ export function LessonPlayer({
     correct: number
     total: number
   } | null>(null)
-  const [readAloud, setReadAloud] = useState(() => loadQuizVoicePref())
   const stepStartRef = useRef<number>(0)
 
+  // Read-aloud is a per-child setting, saved with the explorer.
+  const readAloud = readAloudOn(working)
   const step = steps[index]
   const progress = steps.length ? ((index + (done ? 1 : 0)) / steps.length) * 100 : 0
 
@@ -154,13 +156,20 @@ export function LessonPlayer({
 
   function onAnswer(correct: boolean) {
     const next = cloneExplorer(working)
-    markIntroduced(next, step.fact.id)
-    const card = ensureCard(next, step.fact.id)
-    const elapsed = stepStartRef.current ? Date.now() - stepStartRef.current : 99999
-    const fastEasy =
-      correct && !step.retry && !boss && tierFor(card) >= 2 && elapsed < 5000
-    const grade: Grade = !correct ? 0 : step.retry ? 1 : fastEasy ? 3 : 2
-    next.cards[step.fact.id] = reviewCard({ ...card }, grade)
+    // Drills can show places that haven't had their tour yet; those answers are
+    // only logged, so a drill never counts as learning a new place.
+    const toured = next.introduced.includes(step.fact.id)
+    if (!isDrill || toured) {
+      markIntroduced(next, step.fact.id)
+      const card = ensureCard(next, step.fact.id)
+      const elapsed = stepStartRef.current ? Date.now() - stepStartRef.current : 99999
+      const fastEasy =
+        correct && !step.retry && !boss && tierFor(card) >= 2 && elapsed < 5000
+      const grade: Grade = !correct ? 0 : step.retry ? 1 : fastEasy ? 3 : 2
+      // Only a due place's first answer of the day moves its schedule; extra
+      // practice is logged but can't farm "Mastered". Misses always count.
+      next.cards[step.fact.id] = answerCard({ ...card }, grade)
+    }
     next.totalAnswered += 1
     if (correct) next.totalCorrect += 1
     next.log = logAnswer(next, {
@@ -363,12 +372,16 @@ export function LessonPlayer({
           <button
             type="button"
             onClick={() => {
-              const next = !readAloud
-              setReadAloud(next)
-              saveQuizVoicePref(next)
-              if (!next) stopSpeech()
+              const next = { ...working, readAloud: !readAloud }
+              setWorking(next)
+              onUpdate(next)
+              if (readAloud) stopSpeech()
             }}
-            title={readAloud ? 'Auto-read questions is ON' : 'Auto-read questions is OFF'}
+            title={
+              readAloud
+                ? `Reading questions and answers aloud for ${working.name}`
+                : `Read-aloud is off for ${working.name}`
+            }
             className={`rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition ${
               readAloud
                 ? 'bg-ocean-900 text-sand-100'

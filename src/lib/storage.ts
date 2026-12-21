@@ -52,6 +52,13 @@ export type Explorer = {
   visited?: Record<string, VisitedPin>
   /** Parent-configurable daily new places (1–5, default 3) */
   dailyNewLimit?: number
+  /** Read questions and answer choices aloud in lessons (per child, default on) */
+  readAloud?: boolean
+}
+
+/** Read-aloud is on unless a grown-up (or the child) turned it off for this explorer. */
+export function readAloudOn(explorer: Explorer | null | undefined): boolean {
+  return explorer?.readAloud ?? true
 }
 
 export type AnswerLog = { t: number; f: string; ok: boolean; q: string }
@@ -142,6 +149,7 @@ export function createExplorer(name: string): Explorer {
     ownedItems: [],
     visited: {},
     dailyNewLimit: 3,
+    readAloud: true,
   }
 }
 

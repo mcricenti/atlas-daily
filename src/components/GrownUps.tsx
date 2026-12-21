@@ -1,14 +1,10 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { FACTS, UNITS, getUnit } from '../data/curriculum'
 import { ISO2 } from '../data/flags'
-import {
-  loadQuizVoicePref,
-  saveQuizVoicePref,
-} from '../lib/narrator'
 import { dueFacts } from '../lib/session'
 import { loadSfxPref, saveSfxPref } from '../lib/sfx'
 import { masteryLabel } from '../lib/srs'
-import { todayKey, type Explorer } from '../lib/storage'
+import { readAloudOn, todayKey, type Explorer } from '../lib/storage'
 import { useApp } from '../state/AppContext'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -376,6 +372,28 @@ function ExplorerControls({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ocean-900/10 pt-4">
           <div>
+            <p className="text-sm font-extrabold text-ocean-950">Read questions and answers aloud</p>
+            <p className="text-xs font-semibold text-ocean-700">
+              Keep this on for a child who is still learning to read. Each answer also gets a 🔊 button.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !readAloudOn(explorer)
+              onUpdate({ ...explorer, readAloud: next })
+              flash(next ? 'Read-aloud on' : 'Read-aloud off')
+            }}
+            className={`rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
+              readAloudOn(explorer) ? 'bg-ocean-900 text-sand-100' : 'bg-sand-100 text-ocean-800'
+            }`}
+          >
+            {readAloudOn(explorer) ? '🔊 On' : '🔈 Off'}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ocean-900/10 pt-4">
+          <div>
             <p className="text-sm font-extrabold text-ocean-950">Current trail unit (jump / unlock)</p>
             <p className="text-xs font-semibold text-ocean-700">
               Match what your child is learning in school this week.
@@ -447,7 +465,6 @@ function ExplorerControls({
 
 function AudioControls() {
   const [sfx, setSfx] = useState(() => loadSfxPref())
-  const [quizVoice, setQuizVoice] = useState(() => loadQuizVoicePref())
 
   return (
     <Card title="Sound & reading helpers">
@@ -465,20 +482,10 @@ function AudioControls() {
         >
           {sfx ? '🔔 Sound effects: ON' : '🔕 Sound effects: OFF'}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            const next = !quizVoice
-            setQuizVoice(next)
-            saveQuizVoicePref(next)
-          }}
-          className={`rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
-            quizVoice ? 'bg-ocean-900 text-sand-100' : 'bg-sand-100 text-ocean-800'
-          }`}
-        >
-          {quizVoice ? '🔊 Auto-read quiz prompts: ON' : '🔈 Auto-read quiz prompts: OFF'}
-        </button>
       </div>
+      <p className="mt-2 text-xs font-semibold text-ocean-700">
+        Reading questions and answers aloud is set for each child under their settings above.
+      </p>
     </Card>
   )
 }

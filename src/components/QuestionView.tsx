@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flagUrl } from '../data/flags'
 import { MEMORY_HOOKS } from '../data/memoryHooks'
 import { checkTyped } from '../lib/answers'
-import { canSpeak, pronounce, stopSpeech } from '../lib/narrator'
+import { canSpeak, choicesLine, pronounce, speakLines } from '../lib/narrator'
 import type { LessonStep } from '../lib/session'
 import { playCorrect, playWrong } from '../lib/sfx'
 import { AtlasMap } from './AtlasMap'
@@ -18,7 +18,7 @@ type Props = {
   onNext: () => void
   /** Number used to vary the cheer */
   cheerIndex?: number
-  /** Automatically read question prompts aloud */
+  /** Read the question and its answer choices aloud (per-child setting) */
   readAloud?: boolean
   /** Explorer's chosen map theme id */
   mapThemeId?: string
@@ -82,11 +82,16 @@ export function QuestionView({
     if (step.kind === 'type') inputRef.current?.focus()
   }, [step.kind])
 
+  // The question, then its choices, so a child who can't read yet can still answer.
+  const spokenLines = step.choices?.length
+    ? [step.prompt, choicesLine(step.choices)]
+    : [step.prompt]
+  const spokenKey = spokenLines.join('|')
+
   useEffect(() => {
     if (!readAloud || !canSpeak()) return
-    pronounce(step.prompt)
-    return () => stopSpeech()
-  }, [step.id, step.prompt, readAloud])
+    return speakLines(spokenKey.split('|'))
+  }, [step.id, spokenKey, readAloud])
 
   // Right answers move on by themselves; misses wait so there is time to read.
   useEffect(() => {
@@ -115,6 +120,8 @@ export function QuestionView({
   const right = feedback === 'correct' || feedback === 'close'
   const flag = step.kind === 'flag' ? flagUrl(step.fact.id) : null
   const speakable = canSpeak()
+  /** A small "hear it" button beside each choice, for children who are still learning to read. */
+  const choiceSpeakers = speakable && readAloud
 
   return (
     <div>
@@ -130,7 +137,7 @@ export function QuestionView({
         {speakable && (
           <button
             type="button"
-            onClick={() => pronounce(step.prompt)}
+            onClick={() => speakLines(spokenLines)}
             title="Hear this read aloud"
             aria-label="Hear question aloud"
             className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sand-100 text-lg text-ocean-900 shadow-sm transition hover:bg-sea-200/70"
@@ -154,23 +161,25 @@ export function QuestionView({
             const isRight = choice === step.answer
             const picked = selectedChoice === choice
             return (
-              <Tap
-                key={choice}
-                disabled={Boolean(feedback)}
-                onTap={() => {
-                  setSelectedChoice(choice)
-                  answer(isRight)
-                }}
-                className={`flex min-h-28 items-center justify-center rounded-3xl border-4 px-3 py-6 text-center text-xl font-extrabold transition sm:text-2xl ${
-                  feedback && isRight
-                    ? 'border-sea-300 bg-sea-200/60'
-                    : feedback === 'wrong' && picked
-                      ? 'border-coral bg-coral/15'
-                      : 'border-ocean-900/10 bg-sand-100 hover:border-ocean-700/40'
-                }`}
-              >
-                {choice}
-              </Tap>
+              <div key={choice} className="flex flex-col gap-1.5">
+                <Tap
+                  disabled={Boolean(feedback)}
+                  onTap={() => {
+                    setSelectedChoice(choice)
+                    answer(isRight)
+                  }}
+                  className={`flex min-h-28 items-center justify-center rounded-3xl border-4 px-3 py-6 text-center text-xl font-extrabold transition sm:text-2xl ${
+                    feedback && isRight
+                      ? 'border-sea-300 bg-sea-200/60'
+                      : feedback === 'wrong' && picked
+                        ? 'border-coral bg-coral/15'
+                        : 'border-ocean-900/10 bg-sand-100 hover:border-ocean-700/40'
+                  }`}
+                >
+                  {choice}
+                </Tap>
+                {choiceSpeakers && <HearButton text={choice} className="self-center" />}
+              </div>
             )
           })}
         </div>
@@ -187,14 +196,14 @@ export function QuestionView({
             const showCorrect = feedback && isRight
             const showWrong = feedback === 'wrong' && picked && !isRight
             return (
+              <div key={choice} className="flex items-stretch gap-2">
               <Tap
-                key={choice}
                 disabled={Boolean(feedback)}
                 onTap={() => {
                   setSelectedChoice(choice)
                   answer(isRight)
                 }}
-                className={`rounded-2xl border-2 px-4 py-3.5 text-left text-base font-bold transition sm:text-lg ${
+                className={`flex-1 rounded-2xl border-2 px-4 py-3.5 text-left text-base font-bold transition sm:text-lg ${
                   showCorrect
                     ? 'border-sea-300 bg-sea-200/60 text-ocean-950'
                     : showWrong
@@ -208,6 +217,8 @@ export function QuestionView({
                   {showWrong && <Mark />}
                 </span>
               </Tap>
+              {choiceSpeakers && <HearButton text={choice} />}
+              </div>
             )
           })}
         </div>
@@ -268,7 +279,7 @@ export function QuestionView({
             feedback={feedback ? (right ? 'correct' : 'wrong') : null}
             selectedId={selectedId}
             large
-            labelMode={step.kind === 'blankmap' ? 'none' : 'options'}
+            labelMode={step.labelled ? 'options' : 'none'}
             focusNames={step.mapOptions.map((f) => f.name)}
           />
         </div>
@@ -384,6 +395,24 @@ function wrongLine(step: LessonStep) {
     default:
       return `Not quite. The answer is ${step.answer}.`
   }
+}
+
+function HearButton({ text, className = '' }: { text: string; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.preventDefault()
+        pronounce(text)
+      }}
+      aria-label={`Hear ${text}`}
+      title={`Hear “${text}”`}
+      className={`flex h-auto min-h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sand-100 text-lg text-ocean-900 shadow-sm transition hover:bg-sea-200/70 ${className}`}
+      style={{ touchAction: 'manipulation' }}
+    >
+      🔊
+    </button>
+  )
 }
 
 function Mark({ ok = false }: { ok?: boolean }) {
