@@ -25,6 +25,7 @@ import { playFanfare, playStamp, playWrong } from '../lib/sfx'
 type Props = {
   unitId: string
   explorerName: string
+  homeState?: string
   onComplete: () => void
   onExit: () => void
 }
@@ -60,8 +61,8 @@ function centerLonForFacts(facts: GeoFact[]): number {
   return Math.round(mean / 30) * 30
 }
 
-function pickChallengeFacts(unitId: string): GeoFact[] {
-  const all = factsForUnit(unitId)
+function pickChallengeFacts(unitId: string, homeState?: string): GeoFact[] {
+  const all = factsForUnit(unitId, { homeState })
   if (all.length <= MAX_CHALLENGE_ITEMS) return all
   const copy = [...all]
   for (let i = copy.length - 1; i > 0; i--) {
@@ -74,11 +75,12 @@ function pickChallengeFacts(unitId: string): GeoFact[] {
 export function UnitPlacementChallenge({
   unitId,
   explorerName,
+  homeState,
   onComplete,
   onExit,
 }: Props) {
   const unit = getUnit(unitId)
-  const [facts] = useState<GeoFact[]>(() => pickChallengeFacts(unitId))
+  const [facts] = useState<GeoFact[]>(() => pickChallengeFacts(unitId, homeState))
   const mapKind = facts.some(isUsFact) ? 'us' : 'world'
 
   const [index, setIndex] = useState(0)

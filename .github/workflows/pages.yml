@@ -28,6 +28,8 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /atlas-daily/
+          # GitHub Pages has no server, so cloud saving uses the Cloudflare Pages site's API.
+          VITE_CLOUD_API: https://atlas-daily-1te.pages.dev/api
       - name: Publish dist/ to the gh-pages branch
         run: |
           cd dist

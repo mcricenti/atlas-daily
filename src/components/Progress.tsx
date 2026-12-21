@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { UNITS, factsForUnit, formatPopulation, type GeoFact } from '../data/curriculum'
+import { trailUnits, factsForUnit, formatPopulation, type GeoFact } from '../data/curriculum'
 import { useApp } from '../state/AppContext'
 import { masteryLabel } from '../lib/srs'
 import {
@@ -62,10 +62,10 @@ export function Progress({
       </div>
 
       <div className="mt-8 space-y-6">
-        {UNITS.map((unit) => {
+        {trailUnits(active).map((unit) => {
           const unlocked = isUnitUnlocked(active, unit.id)
           const p = unitProgress(active, unit.id)
-          const facts = factsForUnit(unit.id)
+          const facts = factsForUnit(unit.id, active)
           const readyForGate = unitReadyForPlacement(active, unit.id)
           const clearedGate = active.placementClearedUnits.includes(unit.id)
           return (

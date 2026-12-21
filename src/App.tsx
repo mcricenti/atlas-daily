@@ -113,6 +113,7 @@ function Shell() {
       {screen === 'review' && reviewUnitId && active && (
         <SectionReview
           unitId={reviewUnitId}
+          homeState={active.homeState}
           onBack={() => setScreen('progress')}
         />
       )}
@@ -121,6 +122,7 @@ function Shell() {
           <UnitPlacementChallenge
             unitId={placementUnitId}
             explorerName={active.name}
+            homeState={active.homeState}
             onExit={() => setScreen('progress')}
             onComplete={() => {
               updateExplorer(markPlacementCleared(active, placementUnitId))

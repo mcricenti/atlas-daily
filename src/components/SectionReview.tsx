@@ -8,14 +8,15 @@ import {
 
 type Props = {
   unitId: string
+  homeState?: string
   onBack: () => void
 }
 
 type Answers = Record<string, { name?: string; capital?: string }>
 
-export function SectionReview({ unitId, onBack }: Props) {
+export function SectionReview({ unitId, homeState, onBack }: Props) {
   const [seed, setSeed] = useState(0)
-  const sheet = useMemo(() => buildSectionReview(unitId), [unitId, seed])
+  const sheet = useMemo(() => buildSectionReview(unitId, homeState), [unitId, homeState, seed])
   const [answers, setAnswers] = useState<Answers>({})
   const [selectedBankId, setSelectedBankId] = useState<string | null>(null)
   const [checked, setChecked] = useState(false)

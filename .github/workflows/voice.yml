@@ -1,0 +1,86 @@
+name: Record narration
+
+# Records the app's narration in a MiniMax voice, so lessons, answer choices and
+# tours play a real voice instead of the tablet's built-in one.
+#
+# Setup once: Settings → Secrets and variables → Actions → New repository secret:
+#   MINIMAX_API_KEY   your MiniMax API key (platform.minimax.io → Account → API Keys)
+#   MINIMAX_VOICE_ID  the voice to use (a built-in MiniMax voice or one you cloned)
+# Then: Actions → Record narration → Run workflow.
+#   "sample" records 3 lines and attaches them to the run to listen to (a few cents).
+#   "all" records every missing line and opens a pull request with the clips.
+#   Merging that pull request puts the voice live.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 'sample = 3 lines to listen to first; all = every missing line'
+        type: choice
+        options: [sample, all]
+        default: sample
+      tours_only:
+        description: 'Only the place tours (about 60% of the cost)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: voice
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Record
+        env:
+          MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
+          MINIMAX_VOICE_ID: ${{ secrets.MINIMAX_VOICE_ID }}
+          WHAT: ${{ inputs.what }}
+          TOURS_ONLY: ${{ inputs.tours_only }}
+        run: |
+          args=()
+          if [ "$WHAT" = "all" ]; then args+=(--go); else args+=(--sample); fi
+          if [ "$TOURS_ONLY" = "true" ]; then args+=(--tours-only); fi
+          npm run voice -- "${args[@]}"
+
+      - name: Attach the sample clips
+        if: inputs.what == 'sample'
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-sample
+          path: public/voice/*.mp3
+
+      - name: Open a pull request with the clips
+        # Also after a failure part-way, so the clips already recorded aren't lost.
+        if: always() && inputs.what == 'all'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOURS_ONLY: ${{ inputs.tours_only }}
+        run: |
+          args=()
+          if [ "$TOURS_ONLY" = "true" ]; then args+=(--tours-only); fi
+          npm run voice -- "${args[@]}"   # no API calls: just refreshes manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="voice/run-${GITHUB_RUN_ID}"
+          git checkout -b "$branch"
+          git add public/voice
+          if git diff --cached --quiet; then echo "Nothing new was recorded."; exit 0; fi
+          count=$(git diff --cached --name-only -- 'public/voice/*.mp3' | wc -l)
+          git commit -q -m "Record narration: ${count} new clips"
+          git push -q origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Narration: ${count} new recorded clips" \
+            --body "Recorded by the Record narration workflow (run ${GITHUB_RUN_ID}). Merging puts the voice live; lines without a clip keep using the tablet's voice." \
+            || echo "Branch $branch is pushed. Open a pull request from it in GitHub (Actions may not be allowed to open one in this repository's settings)."

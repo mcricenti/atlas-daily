@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flagUrl } from '../data/flags'
 import { MEMORY_HOOKS } from '../data/memoryHooks'
 import { checkTyped } from '../lib/answers'
-import { canSpeak, choicesLine, pronounce, speakLines } from '../lib/narrator'
+import { canSpeak, pronounce, speakLines, spokenChoices } from '../lib/narrator'
 import type { LessonStep } from '../lib/session'
 import { playCorrect, playWrong } from '../lib/sfx'
 import { AtlasMap } from './AtlasMap'
@@ -84,7 +84,7 @@ export function QuestionView({
 
   // The question, then its choices, so a child who can't read yet can still answer.
   const spokenLines = step.choices?.length
-    ? [step.prompt, choicesLine(step.choices)]
+    ? [step.prompt, ...spokenChoices(step.choices)]
     : [step.prompt]
   const spokenKey = spokenLines.join('|')
 

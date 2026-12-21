@@ -1,4 +1,4 @@
-import { FACTS, UNITS, factsForUnit } from '../data/curriculum'
+import { FACTS, UNITS, factsForUnit, getUnit, isStarterUnit, STARTER_UNITS } from '../data/curriculum'
 import { newCard, type CardState } from './srs'
 
 export type VisitedPin = {
@@ -54,6 +54,14 @@ export type Explorer = {
   dailyNewLimit?: number
   /** Read questions and answer choices aloud in lessons (per child, default on) */
   readAloud?: boolean
+  /** 'starter' = continents, oceans and the home state before the 50 states (ages 4–6) */
+  track?: 'starter' | 'standard'
+  /** The family's home state as a place id, e.g. "us-il" (picked in Grown-ups) */
+  homeState?: string
+  /** When this explorer last changed on any tablet (used to merge cloud copies) */
+  updatedAt?: number
+  /** When progress was last reset or undone; older copies elsewhere are then ignored */
+  resetAt?: number
 }
 
 /** Read-aloud is on unless a grown-up (or the child) turned it off for this explorer. */
@@ -74,6 +82,19 @@ export type AppState = {
   lastBackupAt?: number
   /** Grown-ups lock: a hashed PIN and failed-try tracking (see lib/parentGate.ts) */
   parentGate?: ParentGate
+  /** Cloud saving: this tablet's family code and sync bookkeeping (see lib/cloudSync.ts) */
+  cloud?: CloudLink
+  /** Explorers deleted on this tablet, so a cloud copy doesn't bring them back */
+  deletedExplorerIds?: string[]
+}
+
+export type CloudLink = {
+  /** The family code that links tablets; it is the key to the family's saved progress */
+  code: string
+  /** The cloud revision each explorer was last synced at */
+  revs: Record<string, number>
+  lastSyncAt?: number
+  lastError?: string
 }
 
 export type ParentGate = {
@@ -126,6 +147,11 @@ export function normalizeState(raw: unknown): AppState {
     lastBackupAt: typeof parsed.lastBackupAt === 'number' ? parsed.lastBackupAt : undefined,
     parentGate:
       parsed.parentGate && typeof parsed.parentGate === 'object' ? parsed.parentGate : undefined,
+    cloud:
+      parsed.cloud && typeof parsed.cloud === 'object' && typeof parsed.cloud.code === 'string'
+        ? { ...parsed.cloud, revs: parsed.cloud.revs ?? {} }
+        : undefined,
+    deletedExplorerIds: Array.isArray(parsed.deletedExplorerIds) ? parsed.deletedExplorerIds : [],
   }
 }
 
@@ -194,13 +220,19 @@ export function loadStartOfDayCopy(): { t: number; state: AppState } | null {
   }
 }
 
-export function createExplorer(name: string): Explorer {
+export type NewExplorerOptions = { track?: 'starter' | 'standard'; homeState?: string }
+
+export function createExplorer(name: string, options: NewExplorerOptions = {}): Explorer {
   const id = crypto.randomUUID()
+  const track = options.track ?? 'standard'
   return {
     id,
     name: name.trim() || 'Explorer',
     createdAt: Date.now(),
-    currentUnitId: UNITS[0].id,
+    updatedAt: Date.now(),
+    track,
+    homeState: options.homeState,
+    currentUnitId: track === 'starter' ? STARTER_UNITS[0].id : UNITS[0].id,
     cards: {},
     introduced: [],
     completedUnits: [],
@@ -263,7 +295,7 @@ export function ensureCard(explorer: Explorer, factId: string): CardState {
 }
 
 export function unitProgress(explorer: Explorer, unitId: string) {
-  const facts = factsForUnit(unitId)
+  const facts = factsForUnit(unitId, explorer)
   const introduced = facts.filter((f) => explorer.introduced.includes(f.id))
   const mastered = facts.filter((f) => explorer.cards[f.id]?.mastered)
   const strong = facts.filter(
@@ -281,13 +313,14 @@ export function unitProgress(explorer: Explorer, unitId: string) {
 }
 
 export function isUnitUnlocked(explorer: Explorer, unitId: string): boolean {
-  const unit = UNITS.find((u) => u.id === unitId)
+  const unit = getUnit(unitId)
   if (!unit) return false
   if (explorer.currentUnitId === unitId) return true
+  if (explorer.completedUnits.includes(unitId)) return true
   if (!unit.unlockAfter) return true
   if (explorer.completedUnits.includes(unit.unlockAfter)) return true
   // Also unlock any unit earlier in the trail than the explorer's current unit
-  const currentOrder = UNITS.find((u) => u.id === explorer.currentUnitId)?.order ?? 1
+  const currentOrder = getUnit(explorer.currentUnitId)?.order ?? 1
   if (unit.order <= currentOrder) return true
   // Also unlock if previous unit is mostly strong
   const prev = unitProgress(explorer, unit.unlockAfter)
@@ -295,13 +328,48 @@ export function isUnitUnlocked(explorer: Explorer, unitId: string): boolean {
 }
 
 /** Every unit with places supports the drag/tap map placement gate. */
-export function unitNeedsPlacementGate(unitId: string) {
-  return factsForUnit(unitId).length > 0
+export function unitNeedsPlacementGate(unitId: string, explorer?: Explorer) {
+  return factsForUnit(unitId, explorer).length > 0
+}
+
+/**
+ * Where the trail goes after a unit. Starter units lead to each other, then to
+ * the first standard unit that isn't finished yet. A starter unit with no
+ * places (the home unit before a home state is picked) is skipped.
+ */
+export function nextUnitId(explorer: Explorer, unitId: string): string | undefined {
+  if (isStarterUnit(unitId)) {
+    const i = STARTER_UNITS.findIndex((u) => u.id === unitId)
+    for (const u of STARTER_UNITS.slice(i + 1)) {
+      if (!explorer.completedUnits.includes(u.id) && factsForUnit(u.id, explorer).length > 0) {
+        return u.id
+      }
+    }
+    return (UNITS.find((u) => !explorer.completedUnits.includes(u.id)) ?? UNITS[0]).id
+  }
+  return UNITS.find((u) => u.unlockAfter === unitId)?.id
+}
+
+/**
+ * Moves an explorer onto (or off) the starter track. Nothing learned is lost:
+ * the starter places are the same places the standard trail teaches later.
+ */
+export function setTrack(explorer: Explorer, track: 'starter' | 'standard'): Explorer {
+  const next = { ...explorer, track }
+  if (track === 'starter') {
+    const firstOpen = STARTER_UNITS.find(
+      (u) => !explorer.completedUnits.includes(u.id) && factsForUnit(u.id, explorer).length > 0,
+    )
+    if (firstOpen) next.currentUnitId = firstOpen.id
+  } else if (isStarterUnit(explorer.currentUnitId)) {
+    next.currentUnitId = (UNITS.find((u) => !explorer.completedUnits.includes(u.id)) ?? UNITS[0]).id
+  }
+  return next
 }
 
 export function unitReadyForPlacement(explorer: Explorer, unitId?: string) {
   const id = unitId ?? explorer.currentUnitId
-  if (!unitNeedsPlacementGate(id)) return false
+  if (!unitNeedsPlacementGate(id, explorer)) return false
   const progress = unitProgress(explorer, id)
   const cleared = explorer.placementClearedUnits?.includes(id)
   return (
@@ -326,9 +394,9 @@ export function markPlacementCleared(
   if (!next.completedUnits.includes(unitId)) {
     next.completedUnits = [...next.completedUnits, unitId]
   }
-  const following = UNITS.find((u) => u.unlockAfter === unitId)
+  const following = nextUnitId(next, unitId)
   if (following && next.currentUnitId === unitId) {
-    next.currentUnitId = following.id
+    next.currentUnitId = following
   }
   next.trailCoins += 10
   return next
@@ -339,8 +407,13 @@ export function maybeAdvanceUnit(explorer: Explorer): Explorer {
     ...explorer,
     placementClearedUnits: [...(explorer.placementClearedUnits ?? [])],
   }
+  // A starter unit with nothing in it (no home state picked yet) is skipped.
+  if (isStarterUnit(next.currentUnitId) && factsForUnit(next.currentUnitId, next).length === 0) {
+    const following = nextUnitId(next, next.currentUnitId)
+    if (following) next.currentUnitId = following
+  }
   const progress = unitProgress(next, next.currentUnitId)
-  const needsGate = unitNeedsPlacementGate(next.currentUnitId)
+  const needsGate = unitNeedsPlacementGate(next.currentUnitId, next)
   const gateOk =
     !needsGate || next.placementClearedUnits.includes(next.currentUnitId)
   if (
@@ -350,9 +423,9 @@ export function maybeAdvanceUnit(explorer: Explorer): Explorer {
     !next.completedUnits.includes(next.currentUnitId)
   ) {
     next.completedUnits = [...next.completedUnits, next.currentUnitId]
-    const following = UNITS.find((u) => u.unlockAfter === next.currentUnitId)
+    const following = nextUnitId(next, next.currentUnitId)
     if (following) {
-      next.currentUnitId = following.id
+      next.currentUnitId = following
     }
   }
   return next

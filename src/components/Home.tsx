@@ -1,7 +1,8 @@
 import { backupDue } from '../lib/persist'
+import { reportSeenThisWeek } from '../lib/weeklyReport'
 import { useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
-import { UNITS, getUnit } from '../data/curriculum'
+import { UNITS, getUnit, trailUnits } from '../data/curriculum'
 import { SHOP_ITEMS, getAvatarEmoji, isItemOwned } from '../data/shop'
 import { useApp } from '../state/AppContext'
 import {
@@ -42,6 +43,7 @@ export function Home({
 }: Props) {
   const { state, active, addExplorer, setActiveExplorer } = useApp()
   const [name, setName] = useState('')
+  const [starter, setStarter] = useState(false)
   const [sfxOn, setSfxOn] = useState(() => loadSfxPref())
   const meta = sessionMeta(active)
 
@@ -98,7 +100,7 @@ export function Home({
             className="mt-8 rounded-[1.75rem] border border-white/25 bg-white/95 p-5 shadow-xl backdrop-blur-md sm:p-6"
             onSubmit={(e) => {
               e.preventDefault()
-              addExplorer(name)
+              addExplorer(name, { track: starter ? 'starter' : 'standard' })
             }}
           >
             <label className="block text-left text-sm font-extrabold text-ocean-900">
@@ -117,7 +119,15 @@ export function Home({
             >
               Start exploring
             </button>
+            <StarterToggle checked={starter} onChange={setStarter} />
           </motion.form>
+          <button
+            type="button"
+            onClick={onOpenGrownUps}
+            className="mx-auto mt-4 block text-sm font-bold text-sand-100 underline underline-offset-2"
+          >
+            Already exploring on another tablet? A grown-up can join with your family code
+          </button>
         </div>
       </section>
     )
@@ -147,6 +157,11 @@ export function Home({
           <p className="mt-1 text-ocean-800/80">
             Today&apos;s trail: {unit.title}
           </p>
+          {active.track === 'starter' && !active.homeState && (
+            <p className="mt-2 rounded-xl bg-amber/20 px-3 py-1.5 text-sm font-bold text-ocean-900">
+              Grown-ups: pick your home state in Grown-ups to add the “Our Home State” stop.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -325,7 +340,7 @@ export function Home({
             className="absolute bottom-6 left-[1.6rem] top-6 border-l-[3px] border-dashed border-ocean-900/20"
             aria-hidden
           />
-          {UNITS.map((u, i) => {
+          {trailUnits(active).map((u, i) => {
             const unlocked = isUnitUnlocked(active, u.id)
             const p = unitProgress(active, u.id)
             const current = u.id === active.currentUnitId
@@ -400,9 +415,11 @@ export function Home({
           onClick={onOpenGrownUps}
           className="rounded-xl bg-white/70 px-3 py-2 text-sm font-bold text-ocean-700"
         >
-          {backupDue(state.lastBackupAt, state.explorers.some((e) => e.introduced.length > 0))
+          {backupDue(state.lastBackupAt, state.explorers.some((e) => e.introduced.length > 0)) && !state.cloud
             ? 'Grown-ups · time for a backup'
-            : 'Grown-ups'}
+            : !reportSeenThisWeek() && state.explorers.some((e) => e.log.length > 0)
+              ? 'Grown-ups · new weekly report'
+              : 'Grown-ups'}
         </button>
       </div>
     </div>
@@ -459,6 +476,7 @@ function AddExplorer() {
   const { addExplorer } = useApp()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
+  const [starter, setStarter] = useState(false)
   if (!open) {
     return (
       <button
@@ -475,8 +493,9 @@ function AddExplorer() {
       className="flex flex-wrap gap-2"
       onSubmit={(e) => {
         e.preventDefault()
-        addExplorer(name)
+        addExplorer(name, { track: starter ? 'starter' : 'standard' })
         setName('')
+        setStarter(false)
         setOpen(false)
       }}
     >
@@ -492,6 +511,27 @@ function AddExplorer() {
       >
         Add
       </button>
+      <div className="basis-full">
+        <StarterToggle checked={starter} onChange={setStarter} />
+      </div>
     </form>
+  )
+}
+
+/** For a young child: start with continents, oceans and the home state. */
+function StarterToggle({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="mt-3 flex cursor-pointer items-start gap-2 text-left text-sm font-semibold text-ocean-800">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 h-5 w-5 accent-coral"
+      />
+      <span>
+        <span className="font-extrabold text-ocean-950">Younger explorer (about 4–6)</span>: start with the
+        continents, the oceans and our home state before the 50 states.
+      </span>
+    </label>
   )
 }
