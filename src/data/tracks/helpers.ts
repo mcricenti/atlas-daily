@@ -2,7 +2,7 @@ import { FACTS, type GeoFact } from '../curriculum'
 import { CAPITAL_COORDS } from '../geo/capitalCoords'
 import { WORLD_PLACES } from '../geo/worldCoords'
 import type { Explorer } from '../../lib/storage'
-import type { Dir, LonLat } from './types'
+import type { Dir, LonLat, Tier, TrackId, TrackItem, TrackQuestion, Visual } from './types'
 
 export function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
@@ -90,4 +90,68 @@ export function placeName(fact: GeoFact): string {
 
 export function capitalize(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s
+}
+
+// ── Concept cards (Earth in space, weather, volcanoes, where things come from, landmarks) ──
+
+/** A question that is always worded the same way, so it can be recorded in a real voice. */
+export type FixedQ = {
+  prompt: string
+  /** The right answer, or several right answers to pick one from (the others never appear as choices) */
+  answer: string | string[]
+  /** Wrong choices to draw three from */
+  wrong: string[]
+  visual?: Visual
+  explain?: string
+}
+
+export type Concept = {
+  id: string
+  unitId: string
+  title: string
+  teach: string[]
+  visual?: Visual
+  /** Questions for level 1, 2 and 3. A level with none uses the level below. */
+  asks: [FixedQ[], FixedQ[], FixedQ[]]
+  /** A question built from what this child knows; when it gives null, a fixed one is asked */
+  dynamic?: (tier: Tier, explorer: Explorer | null) => TrackQuestion | null
+  placeId?: string
+}
+
+export function fixedQuestion(q: FixedQ): TrackQuestion {
+  const answer = Array.isArray(q.answer) ? pick(q.answer) : q.answer
+  const right = Array.isArray(q.answer) ? q.answer : [q.answer]
+  return {
+    prompt: q.prompt,
+    answer,
+    choices: withChoices(answer, q.wrong.filter((w) => !right.includes(w))),
+    visual: q.visual,
+    explain: q.explain,
+    fixed: true,
+  }
+}
+
+export function conceptItem(track: TrackId, c: Concept): TrackItem {
+  return {
+    id: c.id,
+    track,
+    unitId: c.unitId,
+    title: c.title,
+    placeId: c.placeId,
+    teach: { lines: c.teach, visual: c.visual },
+    ask(tier: Tier, explorer: Explorer | null): TrackQuestion {
+      const made = c.dynamic?.(tier, explorer)
+      if (made) return made
+      for (let t = tier; t >= 1; t--) {
+        const list = c.asks[t - 1]
+        if (list.length) return fixedQuestion(pick(list))
+      }
+      throw new Error(`${c.id} has no questions`)
+    },
+  }
+}
+
+/** Every fixed question a concept can ask, for tests. */
+export function conceptQuestions(c: Concept): FixedQ[] {
+  return c.asks.flat()
 }

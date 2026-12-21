@@ -2,13 +2,16 @@
  * Pictures for the Explorer tracks: a compass rose, map-key symbols, the
  * practice map "Pine Valley", a latitude & longitude grid on the world map,
  * flags, biomes, and rivers, ranges and deserts drawn on the world map.
+ * Also Earth diagrams (day and night, orbit, seasons, layers, plates,
+ * volcano, water cycle), clocks, picture rows, and dots, the Ring of Fire and
+ * trips drawn on the world map.
  */
 import type { ReactNode } from 'react'
 import { getFact } from '../data/curriculum'
 import { flagUrl } from '../data/flags'
 import { KEYMAP_SPOTS, KEY_NAMES } from '../data/tracks/mapSkills'
 import { capitalize } from '../data/tracks/helpers'
-import type { BiomeId, Dir, GridMark, KeySymbol, LonLat, Visual } from '../data/tracks'
+import type { BiomeId, Dir, EarthScene, GridMark, KeySymbol, LonLat, Visual } from '../data/tracks'
 import {
   MAP_H,
   MAP_W,
@@ -64,6 +67,20 @@ export function TrackVisual({ visual }: { visual: Visual }) {
       return <BiomeScene biome={visual.biome} />
     case 'world':
       return <WorldFeature visual={visual} />
+    case 'earth':
+      return (
+        <Frame>
+          <EarthDiagram scene={visual.scene} />
+        </Frame>
+      )
+    case 'clocks':
+      return (
+        <Frame>
+          <Clocks clocks={visual.clocks} />
+        </Frame>
+      )
+    case 'scene':
+      return <PictureScene items={visual.items} sky={visual.sky} ground={visual.ground} />
   }
 }
 
@@ -384,9 +401,55 @@ function WorldFeature({ visual }: { visual: Extract<Visual, { type: 'world' }> }
 }
 
 function FeatureMark({ atlas, visual, scale }: { atlas: Atlas; visual: Extract<Visual, { type: 'world' }>; scale: number }) {
+  return (
+    <g>
+      <FeatureShape atlas={atlas} visual={visual} scale={scale} />
+      {(visual.points ?? []).map(([lon, lat], i) => {
+        const p = atlas.project(lon, lat)
+        return p ? (
+          <path
+            key={i}
+            d={`M${p[0] - 6 * scale},${p[1] + 5 * scale} L${p[0]},${p[1] - 6 * scale} L${p[0] + 6 * scale},${p[1] + 5 * scale} Z`}
+            fill={CORAL}
+            stroke="#fff"
+            strokeWidth={1.5 * scale}
+          />
+        ) : null
+      })}
+    </g>
+  )
+}
+
+function FeatureShape({ atlas, visual, scale }: { atlas: Atlas; visual: Extract<Visual, { type: 'world' }>; scale: number }) {
   if (visual.style === 'desert' && visual.area) {
     const d = linePath(atlas, [...visual.area, visual.area[0]])
     return <path d={`${d}Z`} fill="#e9b949" fillOpacity="0.75" stroke="#b5852a" strokeWidth={2 * scale} strokeDasharray={`${5 * scale} ${4 * scale}`} />
+  }
+  if (visual.line && visual.style === 'ring') {
+    const d = linePath(atlas, visual.line)
+    return (
+      <g>
+        <path d={d} fill="none" stroke={ORANGE} strokeOpacity="0.45" strokeWidth={16 * scale} strokeLinecap="round" />
+        <path d={d} fill="none" stroke={CORAL} strokeWidth={4 * scale} strokeLinecap="round" strokeDasharray={`${8 * scale} ${6 * scale}`} />
+      </g>
+    )
+  }
+  if (visual.line && visual.style === 'route') {
+    const start = atlas.project(visual.line[0][0], visual.line[0][1])
+    const end = atlas.project(visual.line[visual.line.length - 1][0], visual.line[visual.line.length - 1][1])
+    if (!start || !end) return null
+    // A gentle arc from where it starts to where families buy it.
+    const mx = (start[0] + end[0]) / 2
+    const my = (start[1] + end[1]) / 2 - Math.hypot(end[0] - start[0], end[1] - start[1]) * 0.25
+    const d = `M${start[0]},${start[1]} Q${mx},${my} ${end[0]},${end[1]}`
+    return (
+      <g>
+        <path d={d} fill="none" stroke="#ffffff" strokeWidth={6 * scale} strokeLinecap="round" />
+        <path d={d} fill="none" stroke={CORAL} strokeWidth={3.5 * scale} strokeLinecap="round" strokeDasharray={`${8 * scale} ${6 * scale}`} />
+        <circle cx={start[0]} cy={start[1]} r={8 * scale} fill={CORAL} stroke="#fff" strokeWidth={3 * scale} />
+        <circle cx={end[0]} cy={end[1]} r={6 * scale} fill={INK} stroke="#fff" strokeWidth={2.5 * scale} />
+      </g>
+    )
   }
   if (visual.line) {
     const d = linePath(atlas, visual.line)
@@ -453,4 +516,318 @@ function BiomeScene({ biome }: { biome: BiomeId }) {
       </div>
     </div>
   )
+}
+
+// ── A row of pictures ────────────────────────────────────────────
+
+function PictureScene({ items, sky = '#e3f1fb', ground = '#d8ecd0' }: { items: string[]; sky?: string; ground?: string }) {
+  return (
+    <div
+      className="mt-5 overflow-hidden rounded-3xl border border-ocean-900/10"
+      style={{ background: `linear-gradient(${sky} 0 55%, ${ground} 55% 100%)` }}
+      role="img"
+      aria-label="Pictures"
+    >
+      <div className="flex flex-wrap items-end justify-center gap-x-5 gap-y-1 px-4 py-6 text-5xl sm:text-6xl">
+        {items.map((e, i) => (
+          <span key={i} style={{ transform: `translateY(${(i % 3) * 6}px)` }}>
+            {e}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ── Clocks ───────────────────────────────────────────────────────
+
+function hourText(h: number) {
+  if (h === 12) return '12 noon'
+  return `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+function Clocks({ clocks }: { clocks: { label: string; hour: number }[] }) {
+  const gap = 96
+  const width = clocks.length * gap
+  return (
+    <svg viewBox={`0 0 ${width} 130`} className="mx-auto h-36 w-auto max-w-full sm:h-44" role="img" aria-label="Clocks in different places">
+      {clocks.map((c, i) => {
+        const cx = gap / 2 + i * gap
+        const cy = 50
+        const a = (((c.hour % 12) * 30) * Math.PI) / 180
+        return (
+          <g key={c.label}>
+            <circle cx={cx} cy={cy} r="36" fill="#fff" stroke={INK} strokeWidth="3" />
+            {Array.from({ length: 12 }, (_, k) => {
+              const t = (k * 30 * Math.PI) / 180
+              return (
+                <line
+                  key={k}
+                  x1={cx + Math.sin(t) * 30}
+                  y1={cy - Math.cos(t) * 30}
+                  x2={cx + Math.sin(t) * 34}
+                  y2={cy - Math.cos(t) * 34}
+                  stroke="#0b3d4a88"
+                  strokeWidth="2"
+                />
+              )
+            })}
+            <line x1={cx} y1={cy} x2={cx} y2={cy - 26} stroke="#0b3d4a" strokeWidth="2.5" strokeLinecap="round" />
+            <line x1={cx} y1={cy} x2={cx + Math.sin(a) * 18} y2={cy - Math.cos(a) * 18} stroke={CORAL} strokeWidth="4" strokeLinecap="round" />
+            <circle cx={cx} cy={cy} r="3" fill={INK} />
+            <text x={cx} y={106} textAnchor="middle" fontSize="13" fontWeight="800" fill={INK}>
+              {c.label}
+            </text>
+            <text x={cx} y={123} textAnchor="middle" fontSize="12" fontWeight="700" fill="#0b3d4aaa">
+              {hourText(c.hour)}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+// ── Earth diagrams ───────────────────────────────────────────────
+
+const SUN = '#ffd166'
+const SEA = '#3a86ff'
+const LAND = '#52b788'
+const NIGHT = '#0b1d3a'
+
+function Sun({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <g>
+      {Array.from({ length: 12 }, (_, k) => {
+        const t = (k * 30 * Math.PI) / 180
+        return (
+          <line
+            key={k}
+            x1={x + Math.cos(t) * (r + 4)}
+            y1={y + Math.sin(t) * (r + 4)}
+            x2={x + Math.cos(t) * (r + 12)}
+            y2={y + Math.sin(t) * (r + 12)}
+            stroke={ORANGE}
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        )
+      })}
+      <circle cx={x} cy={y} r={r} fill={SUN} stroke={ORANGE} strokeWidth="2" />
+    </g>
+  )
+}
+
+function Globe({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <g>
+      <circle cx={x} cy={y} r={r} fill={SEA} />
+      <ellipse cx={x - r * 0.35} cy={y - r * 0.25} rx={r * 0.3} ry={r * 0.4} fill={LAND} />
+      <ellipse cx={x + r * 0.3} cy={y + r * 0.25} rx={r * 0.35} ry={r * 0.28} fill={LAND} />
+      <ellipse cx={x + r * 0.1} cy={y - r * 0.6} rx={r * 0.22} ry={r * 0.12} fill={LAND} />
+    </g>
+  )
+}
+
+function Label({ x, y, children, color = INK, size = 14 }: { x: number; y: number; children: ReactNode; color?: string; size?: number }) {
+  return (
+    <text x={x} y={y} textAnchor="middle" fontSize={size} fontWeight="800" fill={color} style={{ paintOrder: 'stroke', stroke: color === INK ? '#f3efe6' : '#00000055', strokeWidth: 3 }}>
+      {children}
+    </text>
+  )
+}
+
+function Arrow({ d, color = INK }: { d: string; color?: string }) {
+  const id = `arrow-${color.replace('#', '')}`
+  return (
+    <g>
+      <defs>
+        <marker id={id} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 Z" fill={color} />
+        </marker>
+      </defs>
+      <path d={d} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" markerEnd={`url(#${id})`} />
+    </g>
+  )
+}
+
+function Tilt({ north }: { north: 'toward' | 'away' }) {
+  const cx = 215
+  const cy = 100
+  const r = 62
+  const angle = north === 'toward' ? -23 : 23
+  const rad = (angle * Math.PI) / 180
+  const top: [number, number] = [cx + Math.sin(rad) * (r + 18), cy - Math.cos(rad) * (r + 18)]
+  const bottom: [number, number] = [cx - Math.sin(rad) * (r + 18), cy + Math.cos(rad) * (r + 18)]
+  const northWord = north === 'toward' ? 'Summer' : 'Winter'
+  const southWord = north === 'toward' ? 'Winter' : 'Summer'
+  return (
+    <g>
+      <Sun x={40} y={100} r={26} />
+      <Globe x={cx} y={cy} r={r} />
+      <path d={`M${cx},${cy - r} A${r},${r} 0 0 1 ${cx},${cy + r} Z`} fill={NIGHT} opacity="0.55" />
+      <g transform={`rotate(${angle} ${cx} ${cy})`}>
+        <line x1={cx - r} y1={cy} x2={cx + r} y2={cy} stroke="#fff" strokeWidth="2" strokeDasharray="5 4" />
+      </g>
+      <line x1={top[0]} y1={top[1]} x2={bottom[0]} y2={bottom[1]} stroke={INK} strokeWidth="3" />
+      <Label x={top[0]} y={top[1] - 6}>N</Label>
+      <Label x={bottom[0]} y={bottom[1] + 16}>S</Label>
+      <Label x={cx - 28} y={cy - 26} color="#fff">{northWord}</Label>
+      <Label x={cx - 24} y={cy + 38} color="#fff">{southWord}</Label>
+    </g>
+  )
+}
+
+function Block({ x, y, w, h, fill = '#a1887f' }: { x: number; y: number; w: number; h: number; fill?: string }) {
+  return <rect x={x} y={y} width={w} height={h} rx="6" fill={fill} stroke="#4a2f17" strokeWidth="2" />
+}
+
+function EarthDiagram({ scene }: { scene: EarthScene }) {
+  return (
+    <svg viewBox="0 0 320 200" className="mx-auto h-48 w-auto max-w-full sm:h-56" role="img" aria-label="A diagram of Earth">
+      <EarthScenePicture scene={scene} />
+    </svg>
+  )
+}
+
+function EarthScenePicture({ scene }: { scene: EarthScene }) {
+  switch (scene) {
+    case 'daynight':
+      return (
+        <g>
+          <Sun x={40} y={100} r={26} />
+          <Globe x={210} y={100} r={70} />
+          <path d="M210,30 A70,70 0 0 1 210,170 Z" fill={NIGHT} opacity="0.7" />
+          <Label x={180} y={106} color="#fff">Day</Label>
+          <Label x={245} y={106} color="#fff">Night</Label>
+          <Arrow d="M160,24 Q210,4 262,24" />
+        </g>
+      )
+    case 'sunrise':
+      return (
+        <g>
+          <rect x="0" y="0" width="320" height="140" fill="#cfe9ff" />
+          <path d="M40,135 Q160,-10 280,135" fill="none" stroke={ORANGE} strokeWidth="3" strokeDasharray="6 6" />
+          <Sun x={280} y={130} r={20} />
+          <rect x="0" y="135" width="320" height="65" fill={LAND} />
+          <Label x={30} y={175}>West</Label>
+          <Label x={290} y={175}>East</Label>
+          <Label x={160} y={175}>🌅 Sunrise in the east</Label>
+          <Arrow d="M110,40 Q90,58 76,80" color={ORANGE} />
+        </g>
+      )
+    case 'orbit':
+      return (
+        <g>
+          <ellipse cx="160" cy="100" rx="125" ry="62" fill="none" stroke="#0b3d4a66" strokeWidth="2.5" strokeDasharray="7 6" />
+          <Sun x={160} y={100} r={24} />
+          <Globe x={285} y={100} r={12} />
+          <Arrow d="M250,152 Q205,168 160,165" />
+          <Label x={285} y={130}>Earth</Label>
+          <Label x={160} y={145}>Sun</Label>
+          <Label x={160} y={30}>One trip = one year</Label>
+        </g>
+      )
+    case 'moon':
+      return (
+        <g>
+          <Sun x={22} y={100} r={14} />
+          <ellipse cx="190" cy="100" rx="105" ry="58" fill="none" stroke="#0b3d4a66" strokeWidth="2.5" strokeDasharray="7 6" />
+          <Globe x={190} y={100} r={30} />
+          <circle cx="295" cy="100" r="11" fill="#d9d9d9" stroke="#8a8a8a" strokeWidth="2" />
+          <Arrow d="M265,150 Q228,162 190,160" />
+          <Label x={295} y={128}>Moon</Label>
+          <Label x={190} y={30}>One trip = about a month</Label>
+        </g>
+      )
+    case 'tilt-june':
+      return <Tilt north="toward" />
+    case 'tilt-december':
+      return <Tilt north="away" />
+    case 'layers':
+      return (
+        <g>
+          <circle cx="110" cy="100" r="86" fill="#8d6e63" />
+          <circle cx="110" cy="100" r="78" fill="#e76f51" />
+          <circle cx="110" cy="100" r="44" fill="#f4a261" />
+          <circle cx="110" cy="100" r="22" fill={SUN} />
+          <line x1="190" y1="52" x2="224" y2="40" stroke={INK} strokeWidth="2" />
+          <line x1="165" y1="100" x2="224" y2="100" stroke={INK} strokeWidth="2" />
+          <line x1="125" y1="112" x2="224" y2="160" stroke={INK} strokeWidth="2" />
+          <Label x={262} y={45}>Crust</Label>
+          <Label x={262} y={105}>Mantle</Label>
+          <Label x={262} y={165}>Core</Label>
+        </g>
+      )
+    case 'plates-apart':
+      return (
+        <g>
+          <rect x="138" y="96" width="44" height="70" fill="#e76f51" />
+          <path d="M160,96 Q150,80 160,70 Q170,80 160,96" fill={ORANGE} />
+          <Block x={20} y={96} w={118} h={46} />
+          <Block x={182} y={96} w={118} h={46} />
+          <Arrow d="M110,70 L40,70" />
+          <Arrow d="M210,70 L280,70" />
+          <Label x={160} y={190}>Pulling apart</Label>
+        </g>
+      )
+    case 'plates-together':
+      return (
+        <g>
+          <Block x={14} y={100} w={146} h={46} />
+          <Block x={160} y={100} w={146} h={46} fill="#bcaaa4" />
+          <path d="M112,100 L135,60 L150,82 L165,46 L182,80 L198,64 L214,100 Z" fill="#9c6b3e" stroke="#4a2f17" strokeWidth="2" />
+          <Arrow d="M30,70 L95,70" />
+          <Arrow d="M290,70 L230,70" />
+          <Label x={160} y={190}>Pushing together</Label>
+        </g>
+      )
+    case 'plates-slide':
+      return (
+        <g>
+          <Block x={20} y={40} w={280} h={56} />
+          <Block x={20} y={104} w={280} h={56} fill="#bcaaa4" />
+          <path d="M20,100 L60,97 L95,103 L140,98 L180,103 L220,97 L260,102 L300,99" fill="none" stroke="#4a2f17" strokeWidth="3" />
+          <Arrow d="M230,68 L90,68" />
+          <Arrow d="M90,132 L230,132" />
+          <Label x={160} y={190}>Sliding past each other</Label>
+        </g>
+      )
+    case 'volcano':
+      return (
+        <g>
+          <rect x="0" y="0" width="320" height="130" fill="#cfe9ff" />
+          <rect x="0" y="130" width="320" height="70" fill="#8d6e63" />
+          <ellipse cx="160" cy="178" rx="60" ry="16" fill="#e76f51" />
+          <rect x="152" y="58" width="16" height="122" fill="#e76f51" />
+          <path d="M60,130 L140,52 L180,52 L260,130 Z" fill="#7a5c45" />
+          <path d="M140,52 L180,52 L196,96 Q186,88 176,104 Q168,80 160,98 Q150,78 140,96 Z" fill={ORANGE} />
+          <circle cx="150" cy="30" r="14" fill="#9aa1a8" />
+          <circle cx="170" cy="22" r="17" fill="#b4bac0" />
+          <circle cx="190" cy="32" r="12" fill="#9aa1a8" />
+          <Label x={252} y={186} color="#fff">Magma</Label>
+          <Label x={236} y={86}>Lava</Label>
+        </g>
+      )
+    case 'water-cycle':
+      return (
+        <g>
+          <rect x="0" y="0" width="320" height="200" fill="#e3f1fb" />
+          <path d="M0,150 Q60,140 130,152 L130,200 L0,200 Z" fill={SEA} />
+          <path d="M130,200 L130,152 L210,90 L260,120 L320,80 L320,200 Z" fill={LAND} />
+          <Sun x={36} y={36} r={18} />
+          <ellipse cx="200" cy="40" rx="44" ry="18" fill="#fff" stroke="#9aa1a8" strokeWidth="2" />
+          <ellipse cx="230" cy="30" rx="28" ry="14" fill="#fff" />
+          {[0, 1, 2, 3].map((k) => (
+            <line key={k} x1={232 + k * 12} y1={62} x2={226 + k * 12} y2={84} stroke={SEA} strokeWidth="3" strokeLinecap="round" />
+          ))}
+          <Arrow d="M70,140 Q60,110 80,80" color="#0b3d4a" />
+          <Arrow d="M110,58 L150,46" color="#0b3d4a" />
+          <Arrow d="M220,140 Q180,160 140,158" color={SEA} />
+          <Label x={62} y={72} size={12}>Evaporation</Label>
+          <Label x={200} y={45} size={12}>Clouds</Label>
+          <Label x={288} y={70} size={12}>Rain</Label>
+        </g>
+      )
+  }
 }

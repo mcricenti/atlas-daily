@@ -38,7 +38,7 @@ test('every track item has a unique card id that never clashes with a place', ()
   const ids = TRACK_ITEMS.map((i) => i.id)
   assert.equal(new Set(ids).size, ids.length)
   for (const id of ids) {
-    assert.ok(/^(ms|pg|fc)-/.test(id), id)
+    assert.ok(/^(ms|pg|fc|sp|wc|vq|pc|wf|fl)-/.test(id), id)
     assert.equal(getFact(id), undefined, id)
   }
   for (const u of TRACK_UNITS) assert.ok(TRACK_ITEMS.some((i) => i.unitId === u.id), u.id)
