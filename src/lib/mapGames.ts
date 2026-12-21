@@ -114,7 +114,21 @@ export function choicesFor(fact: GeoFact, deck: Deck): string[] {
 
 // ── What map to show ─────────────────────────────────────────────
 
-const CONTINENT_UNITS = new Set(['north-america', 'south-america', 'europe', 'africa', 'asia'])
+const CONTINENT_UNITS = new Set([
+  'north-america',
+  'caribbean',
+  'south-america',
+  'europe',
+  'europe-north-central',
+  'europe-south-east',
+  'africa',
+  'africa-west',
+  'africa-central-east',
+  'africa-south',
+  'asia',
+  'asia-west-central',
+  'asia-south-east',
+])
 
 export type View = { kind: MapKind; centerLon: number; camera: Camera }
 

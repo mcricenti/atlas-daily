@@ -1,3 +1,5 @@
+import { MORE_CAPITALS } from '../curriculum-facts-more'
+
 /**
  * Real-world coordinates for every non-state fact.
  *
@@ -265,6 +267,8 @@ export const WORLD_PLACES: Record<string, WorldPlace> = {
   },
   'lm-niagara': { at: [-79.07, 43.08], box: [-94, 51, -64, 35] },
   'lm-uluru': { at: [131.04, -25.34], box: [110, -8, 158, -42], center: 150 },
+  // The rest of the world's countries: their capitals
+  ...MORE_CAPITALS,
 }
 
 /** Continent for each country name in the world map file. */

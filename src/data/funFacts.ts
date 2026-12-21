@@ -2,6 +2,8 @@
  * Kid-friendly extras for the place tours.
  * `nick` is a nickname (states); `fact` is one memorable thing to know.
  */
+import { MORE_FUN_FACTS } from './curriculum-facts-more'
+
 export type FunFact = { nick?: string; fact: string }
 
 export const FUN_FACTS: Record<string, FunFact> = {
@@ -216,4 +218,6 @@ export const FUN_FACTS: Record<string, FunFact> = {
   'lm-great-wall': { fact: 'The Great Wall of China is thousands of miles long. It was built to protect ancient China.' },
   'lm-niagara': { fact: 'Niagara Falls sits right on the border between the United States and Canada.' },
   'lm-uluru': { fact: 'Uluru is a giant red rock in the desert. It is taller than the Eiffel Tower.' },
+  // The rest of the world's countries (src/data/curriculum-facts-more.ts)
+  ...MORE_FUN_FACTS,
 }

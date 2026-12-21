@@ -10,13 +10,16 @@ Progressive path:
 
 1. U.S. states & capitals (by region)
 2. Seven continents & five oceans
-3. North America countries & capitals
+3. North America countries & capitals, then the Caribbean islands
 4. South America countries & capitals
-5. Europe countries & capitals
-6. Africa countries & capitals
-7. Asia countries & capitals
+5. Europe (all 44 countries, in three units: best-known first)
+6. Africa (all 54 countries, in four units: best-known first)
+7. Asia (in three units: best-known first)
 8. Oceania & rest-of-world countries & capitals
 9. Rivers, mountains & landmarks
+
+Disputed places (Taiwan, Palestine, Kosovo, Western Sahara) and territories of other countries are left out.
+The extra countries live in `src/data/curriculum-facts-more.ts`.
 
 ## How a lesson works
 
@@ -33,10 +36,17 @@ Inspired by strong patterns from apps like Yonder, US States Trainer, Geo Touch,
   On heavy review days fewer new places are introduced (3 → 2 → 1 → 0), so lessons stay about 10 minutes.
 - Each correct answer pushes the next review further out (about 1 day → 3 days → a week → weeks → months);
   a miss brings it back soon and re-asks it later in the same lesson in an easier form (max 5 retries).
+- **Only real spaced reviews count.** A right answer moves a place's schedule only when the place is due and
+  hasn't been reviewed yet today. Quick drills, the weekly challenge and the second practice question right
+  after a tour are logged, but they can't push a place to Strong or Mastered in one sitting. Misses always count.
+  Drills never mark an untoured place as learned. Logic: `answerCard` in `src/lib/srs.ts`.
 - **Difficulty ladder** — questions get harder as a place becomes familiar:
-  - Level 1: pick from a clue, pick the capital, tap it on a labelled map
+  - Level 1: pick from a clue, pick the capital, tap it among a few highlighted places
+    (names are shown on the map only for practice on the day a place is first learned)
   - Level 2: capital → which place, flags, "which of these shares a border?"
-  - Level 3: type the capital (spelling slips allowed), tap it on a map with no names, "which is bigger?"
+  - Level 3: type the capital (spelling slips allowed), tap it among ten unnamed places, "which is bigger?"
+- **Read-aloud** is a per-child setting (on by default, in Grown-ups). It reads the question, then the answer
+  choices, and each choice has its own 🔊 button, so a child who can't read yet can play alone.
 
 ### Fun extras
 
@@ -85,13 +95,22 @@ To record the narration (~1,140 lines, ~99k characters) in a MiniMax voice:
 
 ### Grown-ups page
 
-Behind a simple multiplication gate on the home screen: places learned and mastered, an estimated
-"memory today" score, a 2-week review forecast, a 4-week activity chart, tricky places, and progress by unit.
+Behind a parent PIN (4–6 digits, stored only as a salted hash on the tablet; wrong tries lock the page for
+longer and longer). The first time, or if the PIN is forgotten, a two-digit × two-digit sum comes first.
+Inside: places learned and mastered, an estimated "memory today" score, a 2-week review forecast, a 4-week
+activity chart, tricky places, progress by unit, per-child settings, and **Keeping progress safe**: whether
+the browser has agreed to keep the data, whether the app runs from the home screen, the last backup date, and
+an "undo today's changes" copy. Reset and Delete need the child's name typed.
 
 ### Install and offline
 
 The app has a web manifest and a service worker (`public/sw.js`), so it can be added to a tablet's home
-screen and works offline after the first visit. Progress is stored per device.
+screen and works offline after the first visit. Progress is stored per device, in the browser's storage.
+The app asks the browser to keep that storage (`src/lib/persist.ts`), never overwrites a save it can't read,
+and nudges a grown-up to download a backup file every 30 days. Safari can erase a website's storage after
+7 days without a visit when it's used in a browser tab, so add it to the home screen.
+
+Tests: `npm test` (spaced-review rules, clues, country data, saved progress, parent PIN).
 
 `src/data/geo/geoFacts.ts` (borders and areas) is generated: `npx tsx scripts/build-geo-facts.ts`.
 
@@ -148,8 +167,8 @@ npm run deploy
 - **GitHub Pages (main site):** https://mcricenti.github.io/atlas-daily/ — rebuilt automatically on every push
   to `main` by `.github/workflows/pages.yml`.
 
-- **Workers:** https://atlas-daily.michael-cricenti.workers.dev  
-- Older claim previews (`colossal-plough`, `wirehaired-jingle`) may lag — prefer GitHub Pages or the Workers URL above.
+- **Old Cloudflare copies** (`colossal-plough`, `wirehaired-jingle` workers.dev addresses) stopped updating in
+  November and keep their own separate progress. Use GitHub Pages on every tablet.
 
 Note: `https://atlas-daily.pages.dev` is a **different** Cloudflare project (an intelligence feed), not this geography app.
 

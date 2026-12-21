@@ -1,3 +1,5 @@
+import { MORE_ISO2 } from './curriculum-facts-more'
+
 /** ISO 3166 two-letter codes, used to show each country's flag (public/flags/<code>.svg). */
 export const ISO2: Record<string, string> = {
   'na-canada': 'ca', 'na-usa': 'us', 'na-mexico': 'mx', 'na-guatemala': 'gt', 'na-belize': 'bz',
@@ -23,6 +25,7 @@ export const ISO2: Record<string, string> = {
   'wr-marshall': 'mh', 'wr-kiribati': 'ki', 'wr-nauru': 'nr', 'wr-tuvalu': 'tv', 'wr-iceland': 'is',
   'wr-greenland': 'gl', 'wr-trinidad': 'tt', 'wr-bahamas': 'bs', 'wr-barbados': 'bb', 'wr-malta': 'mt',
   'wr-cyprus': 'cy', 'wr-georgia': 'ge', 'wr-armenia': 'am', 'wr-azerbaijan': 'az',
+  ...MORE_ISO2,
 }
 
 export function flagUrl(factId: string): string | null {
