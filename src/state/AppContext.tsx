@@ -15,7 +15,9 @@ import {
   type AppState,
   type DuelRecord,
   type Explorer,
+  type ParentGate,
 } from '../lib/storage'
+import { requestPersistentStorage } from '../lib/persist'
 
 type AppContextValue = {
   state: AppState
@@ -28,16 +30,28 @@ type AppContextValue = {
   resetProgress: (id?: string) => void
   recordDuel: (record: DuelRecord) => void
   importState: (raw: unknown) => boolean
+  /** Record that a grown-up just saved a backup file or transfer code */
+  markBackedUp: () => void
+  setParentGate: (gate: ParentGate) => void
+  /** The last save was refused by the browser (for example, storage is full) */
+  saveFailed: boolean
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(() => loadState())
+  const [saveFailed, setSaveFailed] = useState(false)
 
   useEffect(() => {
-    saveState(state)
+    setSaveFailed(!saveState(state))
   }, [state])
+
+  // Once there is progress to keep, ask the browser not to clear it on its own.
+  const hasExplorers = state.explorers.length > 0
+  useEffect(() => {
+    if (hasExplorers) void requestPersistentStorage()
+  }, [hasExplorers])
 
   const active = useMemo(
     () => state.explorers.find((e) => e.id === state.activeExplorerId) ?? null,
@@ -120,8 +134,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return false
     }
     const next = normalizeState(raw)
-    setState(next)
+    // This tablet keeps its own grown-ups PIN and backup date.
+    setState((s) => ({ ...next, parentGate: s.parentGate, lastBackupAt: s.lastBackupAt }))
     return true
+  }, [])
+
+  const markBackedUp = useCallback(() => {
+    setState((s) => ({ ...s, lastBackupAt: Date.now() }))
+  }, [])
+
+  const setParentGate = useCallback((gate: ParentGate) => {
+    setState((s) => ({ ...s, parentGate: gate }))
   }, [])
 
   const value = useMemo(
@@ -136,6 +159,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       resetProgress,
       recordDuel,
       importState,
+      markBackedUp,
+      setParentGate,
+      saveFailed,
     }),
     [
       state,
@@ -148,6 +174,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       resetProgress,
       recordDuel,
       importState,
+      markBackedUp,
+      setParentGate,
+      saveFailed,
     ],
   )
 

@@ -276,7 +276,7 @@ export const FACTS_INTL_A: GeoFact[] = [
     name: 'North America',
     region: 'World',
     unitId: 'world-basics',
-    clue: 'Canada, the United States, Mexico, and Central America.',
+    clue: 'Canada, the United States, Mexico, and the countries down to Panama.',
     pin: { x: 22, y: 38 },
   },
   {
@@ -422,7 +422,7 @@ export const FACTS_INTL_A: GeoFact[] = [
     name: 'Congo River',
     region: 'Africa',
     unitId: 'major-rivers',
-    clue: 'Deep central African river through the Congo Basin.',
+    clue: 'The world’s deepest river, flowing through Africa’s great rainforest.',
     pin: { x: 52, y: 62 },
   },
   {

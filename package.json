@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy",
-    "voice": "tsx scripts/make-voice.ts"
+    "voice": "tsx scripts/make-voice.ts",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",

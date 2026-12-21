@@ -98,6 +98,11 @@ const COUNTRY_ALIASES: Record<string, string> = {
   'falkland is': 'falkland islands',
   micronesia: 'federated states of micronesia',
   'marshall is': 'marshall islands',
+  macedonia: 'north macedonia',
+  'antigua and barb': 'antigua and barbuda',
+  'st kitts and nevis': 'saint kitts and nevis',
+  'st vin and gren': 'saint vincent and the grenadines',
+  vatican: 'vatican city',
 }
 
 export function countryMatchKey(name: string) {
@@ -122,6 +127,11 @@ const DISPLAY_NAMES: Record<string, string> = {
   Netherlands: 'the Netherlands',
   Philippines: 'the Philippines',
   'United Kingdom': 'the United Kingdom',
+  'Antigua and Barb.': 'Antigua and Barbuda',
+  'St. Kitts and Nevis': 'Saint Kitts and Nevis',
+  'St. Vin. and Gren.': 'Saint Vincent and the Grenadines',
+  Vatican: 'Vatican City',
+  Gambia: 'the Gambia',
 }
 
 /** Shapes that are not suitable to name as a "neighbor" for kids. */

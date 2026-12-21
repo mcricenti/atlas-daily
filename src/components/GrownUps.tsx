@@ -1,14 +1,12 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FACTS, UNITS, getUnit } from '../data/curriculum'
 import { ISO2 } from '../data/flags'
-import {
-  loadQuizVoicePref,
-  saveQuizVoicePref,
-} from '../lib/narrator'
 import { dueFacts } from '../lib/session'
 import { loadSfxPref, saveSfxPref } from '../lib/sfx'
 import { masteryLabel } from '../lib/srs'
-import { todayKey, type Explorer } from '../lib/storage'
+import { backupDue, daysSince, isInstalledApp, isStoragePersisted, requestPersistentStorage } from '../lib/persist'
+import { loadStartOfDayCopy, readAloudOn, todayKey, type AppState, type Explorer } from '../lib/storage'
+import { ParentGateScreen } from './ParentGateScreen'
 import { useApp } from '../state/AppContext'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -56,49 +54,22 @@ export function GrownUps({ explorers, onBack, onPracticeTricky }: Props) {
     deleteExplorer,
     resetProgress,
     importState,
+    markBackedUp,
+    setParentGate,
+    saveFailed,
   } = useApp()
 
   const [unlocked, setUnlocked] = useState(false)
-  const [puzzle] = useState(() => {
-    const a = 6 + Math.floor(Math.random() * 4)
-    const b = 6 + Math.floor(Math.random() * 4)
-    return { a, b }
-  })
-  const [guess, setGuess] = useState('')
   const [who, setWho] = useState(explorers[0]?.id)
 
   if (!unlocked) {
     return (
-      <div className="mx-auto max-w-md px-4 py-10">
-        <button type="button" onClick={onBack} className="rounded-xl bg-white/70 px-3 py-2 text-sm font-bold text-ocean-900">
-          ← Home
-        </button>
-        <div className="mt-6 rounded-3xl bg-white/90 p-6 shadow-lg">
-          <h1 className="font-display text-2xl text-ocean-950">Grown-ups only</h1>
-          <p className="mt-2 text-ocean-800/80">
-            What is {puzzle.a} × {puzzle.b}?
-          </p>
-          <form
-            className="mt-4 flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (Number(guess) === puzzle.a * puzzle.b) setUnlocked(true)
-              else setGuess('')
-            }}
-          >
-            <input
-              value={guess}
-              onChange={(e) => setGuess(e.target.value)}
-              inputMode="numeric"
-              className="flex-1 rounded-2xl border-2 border-ocean-900/10 bg-sand-100 px-4 py-3 text-lg font-bold outline-none focus:border-sea-300"
-              autoFocus
-            />
-            <button type="submit" className="rounded-2xl bg-ocean-900 px-5 font-extrabold text-sand-100">
-              Open
-            </button>
-          </form>
-        </div>
-      </div>
+      <ParentGateScreen
+        gate={state.parentGate}
+        onGateChange={setParentGate}
+        onUnlock={() => setUnlocked(true)}
+        onBack={onBack}
+      />
     )
   }
 
@@ -151,7 +122,9 @@ export function GrownUps({ explorers, onBack, onPracticeTricky }: Props) {
       )}
 
       <AudioControls />
-      <BackupRestore state={state} onImport={importState} />
+      <ProgressSafety state={state} saveFailed={saveFailed} />
+      <BackupRestore state={state} onImport={importState} onBackedUp={markBackedUp} />
+      <ChangePin onReset={() => setParentGate({})} />
       <OfflinePack />
       <InstallHelp />
     </div>
@@ -376,6 +349,28 @@ function ExplorerControls({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ocean-900/10 pt-4">
           <div>
+            <p className="text-sm font-extrabold text-ocean-950">Read questions and answers aloud</p>
+            <p className="text-xs font-semibold text-ocean-700">
+              Keep this on for a child who is still learning to read. Each answer also gets a 🔊 button.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !readAloudOn(explorer)
+              onUpdate({ ...explorer, readAloud: next })
+              flash(next ? 'Read-aloud on' : 'Read-aloud off')
+            }}
+            className={`rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
+              readAloudOn(explorer) ? 'bg-ocean-900 text-sand-100' : 'bg-sand-100 text-ocean-800'
+            }`}
+          >
+            {readAloudOn(explorer) ? '🔊 On' : '🔈 Off'}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ocean-900/10 pt-4">
+          <div>
             <p className="text-sm font-extrabold text-ocean-950">Current trail unit (jump / unlock)</p>
             <p className="text-xs font-semibold text-ocean-700">
               Match what your child is learning in school this week.
@@ -419,7 +414,7 @@ function ExplorerControls({
           <button
             type="button"
             onClick={() => {
-              if (confirm(`Reset learning progress for ${explorer.name}? (Shop items and visited pins are kept.)`)) {
+              if (typedNameConfirms(explorer.name, 'reset all learning progress for')) {
                 onReset()
                 flash('Progress reset')
               }
@@ -431,7 +426,7 @@ function ExplorerControls({
           <button
             type="button"
             onClick={() => {
-              if (confirm(`Delete explorer "${explorer.name}" permanently?`)) {
+              if (typedNameConfirms(explorer.name, 'permanently delete')) {
                 onDelete()
               }
             }}
@@ -445,9 +440,112 @@ function ExplorerControls({
   )
 }
 
+/** Big changes need the child's name typed, so a stray tap (or a curious child) can't do them. */
+function typedNameConfirms(name: string, action: string): boolean {
+  const typed = window.prompt(`To ${action} ${name}, type their name below.`)
+  if (typed === null) return false
+  if (typed.trim().toLowerCase() === name.trim().toLowerCase()) return true
+  window.alert('The name didn’t match, so nothing was changed.')
+  return false
+}
+
+function ProgressSafety({ state, saveFailed }: { state: AppState; saveFailed: boolean }) {
+  const { importState } = useApp()
+  const [persisted, setPersisted] = useState<boolean | null>(null)
+  const [now] = useState(() => Date.now())
+  const installed = isInstalledApp()
+  const hasProgress = state.explorers.some((e) => e.introduced.length > 0)
+  const due = backupDue(state.lastBackupAt, hasProgress, now)
+  const ago = daysSince(state.lastBackupAt, now)
+  const dayCopy = useMemo(() => loadStartOfDayCopy(), [])
+
+  useEffect(() => {
+    void isStoragePersisted().then(setPersisted)
+  }, [])
+
+  return (
+    <Card title="Keeping progress safe" note="Progress is saved on this tablet only">
+      <ul className="space-y-2 text-sm font-semibold text-ocean-900">
+        {saveFailed && (
+          <li className="rounded-xl bg-coral/15 px-3 py-2 font-extrabold text-coral">
+            This tablet refused the last save (storage may be full). Download a backup now.
+          </li>
+        )}
+        <li>
+          {persisted === true ? '✅' : '⚠️'} <b>Protected from automatic clearing:</b>{' '}
+          {persisted === true
+            ? 'yes, the browser has agreed to keep it.'
+            : persisted === false
+              ? 'not yet. Opening Atlas Daily from the home screen usually fixes this.'
+              : 'this browser can’t say.'}
+          {persisted !== true && (
+            <button
+              type="button"
+              onClick={() => void requestPersistentStorage().then((ok) => setPersisted(ok))}
+              className="ml-2 rounded-lg bg-sand-100 px-2 py-1 text-xs font-extrabold text-ocean-900"
+            >
+              Ask again
+            </button>
+          )}
+        </li>
+        <li>
+          {installed ? '✅' : '⚠️'} <b>Opened from the home screen:</b>{' '}
+          {installed
+            ? 'yes.'
+            : 'no, it’s in a browser tab. Safari can erase a website’s saved progress after 7 days without a visit, so add it to the home screen (steps below).'}
+        </li>
+        <li>
+          {due ? '⚠️' : '✅'} <b>Last backup:</b>{' '}
+          {ago === null ? 'never.' : ago === 0 ? 'today.' : `${ago} day${ago === 1 ? '' : 's'} ago.`}{' '}
+          {due && 'Download a backup file about once a month and keep it in Files or iCloud.'}
+        </li>
+      </ul>
+      {dayCopy && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ocean-900/10 pt-3">
+          <p className="text-xs font-semibold text-ocean-700">
+            Made a mistake today? Go back to how progress was when the app opened (
+            {new Date(dayCopy.t).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}).
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (confirm('Replace all explorers on this tablet with the copy from when the app opened?')) {
+                importState(dayCopy.state)
+              }
+            }}
+            className="rounded-xl bg-sand-100 px-3 py-2 text-xs font-extrabold text-ocean-900"
+          >
+            Undo today’s changes
+          </button>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function ChangePin({ onReset }: { onReset: () => void }) {
+  return (
+    <Card title="Grown-ups PIN" note="Kept on this tablet only">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-ocean-800">
+          To change the PIN, clear it here. You’ll choose a new one the next time you open this page.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            if (confirm('Clear the grown-ups PIN? You’ll choose a new one next time.')) onReset()
+          }}
+          className="rounded-2xl bg-sand-100 px-4 py-2.5 text-sm font-extrabold text-ocean-900"
+        >
+          Clear PIN
+        </button>
+      </div>
+    </Card>
+  )
+}
+
 function AudioControls() {
   const [sfx, setSfx] = useState(() => loadSfxPref())
-  const [quizVoice, setQuizVoice] = useState(() => loadQuizVoicePref())
 
   return (
     <Card title="Sound & reading helpers">
@@ -465,44 +563,44 @@ function AudioControls() {
         >
           {sfx ? '🔔 Sound effects: ON' : '🔕 Sound effects: OFF'}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            const next = !quizVoice
-            setQuizVoice(next)
-            saveQuizVoicePref(next)
-          }}
-          className={`rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
-            quizVoice ? 'bg-ocean-900 text-sand-100' : 'bg-sand-100 text-ocean-800'
-          }`}
-        >
-          {quizVoice ? '🔊 Auto-read quiz prompts: ON' : '🔈 Auto-read quiz prompts: OFF'}
-        </button>
       </div>
+      <p className="mt-2 text-xs font-semibold text-ocean-700">
+        Reading questions and answers aloud is set for each child under their settings above.
+      </p>
     </Card>
   )
+}
+
+/** What goes into a backup file or transfer code: progress, never the grown-ups PIN. */
+function exportable(state: AppState) {
+  const { parentGate: _gate, ...rest } = state
+  void _gate
+  return { ...rest, lastBackupAt: Date.now() }
 }
 
 function BackupRestore({
   state,
   onImport,
+  onBackedUp,
 }: {
-  state: unknown
+  state: AppState
   onImport: (raw: unknown) => boolean
+  onBackedUp: () => void
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [transferCode, setTransferCode] = useState('')
   const [status, setStatus] = useState('')
 
   function downloadBackup() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify(exportable(state), null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
     a.download = `atlas-daily-backup-${todayKey()}.json`
     a.click()
     URL.revokeObjectURL(url)
-    setStatus('Backup file downloaded!')
+    onBackedUp()
+    setStatus('Backup file downloaded! Keep it somewhere safe, like Files or iCloud.')
   }
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -522,7 +620,8 @@ function BackupRestore({
 
   function copyCode() {
     try {
-      const code = encodeTransfer(state)
+      const code = encodeTransfer(exportable(state))
+      onBackedUp()
       navigator.clipboard.writeText(code).then(
         () => setStatus('Transfer code copied! Paste it on another tablet.'),
         () => {
@@ -687,7 +786,7 @@ function OfflinePack() {
 
 function InstallHelp() {
   return (
-    <Card title="Put Atlas Daily on a tablet’s home screen" note="It works offline once installed">
+    <Card title="Put Atlas Daily on a tablet’s home screen" note="Works offline and keeps progress safer">
       <ul className="space-y-1.5 text-sm font-semibold text-ocean-900">
         <li>
           <b>iPad / iPhone (Safari):</b> tap the Share button, then “Add to Home Screen”.
