@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { FACTS, UNITS, getUnit } from '../data/curriculum'
+import { FACTS, factsForUnit, getUnit, homeStateChoices, isStarterUnit, trailUnits } from '../data/curriculum'
 import { ISO2 } from '../data/flags'
 import { dueFacts } from '../lib/session'
 import { loadSfxPref, saveSfxPref } from '../lib/sfx'
 import { masteryLabel } from '../lib/srs'
 import { backupDue, daysSince, isInstalledApp, isStoragePersisted, requestPersistentStorage } from '../lib/persist'
-import { loadStartOfDayCopy, readAloudOn, todayKey, type AppState, type Explorer } from '../lib/storage'
+import {
+  loadStartOfDayCopy,
+  readAloudOn,
+  setTrack,
+  todayKey,
+  type AppState,
+  type Explorer,
+} from '../lib/storage'
 import { ParentGateScreen } from './ParentGateScreen'
 import { useApp } from '../state/AppContext'
 
@@ -112,6 +119,10 @@ export function GrownUps({ explorers, onBack, onPracticeTricky }: Props) {
           <ExplorerControls
             explorer={explorer}
             onUpdate={updateExplorer}
+            onSetHomeState={(homeState) => {
+              // The home state is the family's, so every explorer gets it.
+              for (const e of explorers) updateExplorer(withHomeState(e, homeState))
+            }}
             onRename={(name) => renameExplorer(explorer.id, name)}
             onReset={() => resetProgress(explorer.id)}
             onDelete={() => deleteExplorer(explorer.id)}
@@ -177,8 +188,8 @@ function Report({
       .sort((a, b) => b.c.lapses - a.c.lapses)
       .slice(0, 10)
 
-    const units = UNITS.map((u) => {
-      const facts = FACTS.filter((f) => f.unitId === u.id)
+    const units = trailUnits(explorer).map((u) => {
+      const facts = factsForUnit(u.id, explorer)
       const strong = facts.filter((f) => (explorer.cards[f.id]?.repetitions ?? 0) >= 3).length
       const met = facts.filter((f) => explorer.introduced.includes(f.id)).length
       return { u, total: facts.length, strong, met }
@@ -294,15 +305,34 @@ function Report({
   )
 }
 
+/**
+ * Sets the home state. A starter-track explorer who already finished the other
+ * starter stops (and skipped the home stop because no state was picked) goes
+ * back to it next.
+ */
+function withHomeState(explorer: Explorer, homeState: string | undefined): Explorer {
+  const next = { ...explorer, homeState }
+  const passedHome =
+    explorer.track === 'starter' &&
+    homeState &&
+    !explorer.completedUnits.includes('starter-home') &&
+    explorer.completedUnits.includes('starter-oceans') &&
+    !isStarterUnit(explorer.currentUnitId)
+  if (passedHome) next.currentUnitId = 'starter-home'
+  return next
+}
+
 function ExplorerControls({
   explorer,
   onUpdate,
+  onSetHomeState,
   onRename,
   onReset,
   onDelete,
 }: {
   explorer: Explorer
   onUpdate: (e: Explorer) => void
+  onSetHomeState: (homeState: string | undefined) => void
   onRename: (name: string) => void
   onReset: () => void
   onDelete: () => void
@@ -371,6 +401,60 @@ function ExplorerControls({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ocean-900/10 pt-4">
           <div>
+            <p className="text-sm font-extrabold text-ocean-950">Learning path</p>
+            <p className="text-xs font-semibold text-ocean-700">
+              Starter is for about ages 4–6: the 7 continents, the 5 oceans and your home state first, then the
+              50 states. Nothing learned is lost when you switch.
+            </p>
+          </div>
+          <div className="flex gap-1.5">
+            {(['starter', 'standard'] as const).map((track) => (
+              <button
+                key={track}
+                type="button"
+                onClick={() => {
+                  onUpdate(setTrack(explorer, track))
+                  flash(track === 'starter' ? 'Starter path on' : 'Standard path on')
+                }}
+                className={`rounded-xl px-3 py-2 text-sm font-extrabold transition ${
+                  (explorer.track ?? 'standard') === track
+                    ? 'bg-ocean-900 text-sand-100'
+                    : 'bg-sand-100 text-ocean-900 hover:bg-sea-200/60'
+                }`}
+              >
+                {track === 'starter' ? 'Starter' : 'Standard'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ocean-900/10 pt-4">
+          <div>
+            <p className="text-sm font-extrabold text-ocean-950">Our home state</p>
+            <p className="text-xs font-semibold text-ocean-700">
+              Used for the starter path’s “Our Home State” stop (your state and a few next door). Set once for
+              every explorer.
+            </p>
+          </div>
+          <select
+            value={explorer.homeState ?? ''}
+            onChange={(e) => {
+              onSetHomeState(e.target.value || undefined)
+              flash('Home state saved')
+            }}
+            className="rounded-xl border border-ocean-900/15 bg-sand-100 px-3 py-2 text-sm font-bold text-ocean-950"
+          >
+            <option value="">Not picked yet</option>
+            {homeStateChoices().map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ocean-900/10 pt-4">
+          <div>
             <p className="text-sm font-extrabold text-ocean-950">Current trail unit (jump / unlock)</p>
             <p className="text-xs font-semibold text-ocean-700">
               Match what your child is learning in school this week.
@@ -384,9 +468,9 @@ function ExplorerControls({
             }}
             className="rounded-xl border border-ocean-900/15 bg-sand-100 px-3 py-2 text-sm font-bold text-ocean-950"
           >
-            {UNITS.map((u) => (
+            {trailUnits(explorer).map((u, i) => (
               <option key={u.id} value={u.id}>
-                {u.order}. {u.title}
+                {i + 1}. {u.title}
               </option>
             ))}
           </select>

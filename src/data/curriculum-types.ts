@@ -29,6 +29,10 @@ export type Unit = {
   order: number
   theme: string
   unlockAfter?: string
+  /** Starter-track units borrow places from other units instead of owning them */
+  factIds?: string[]
+  /** The starter track for younger explorers (ages 4–6) */
+  starter?: boolean
 }
 
 export const UNITS: Unit[] = [
@@ -198,6 +202,43 @@ export const UNITS: Unit[] = [
     order: 21,
     theme: 'World',
     unlockAfter: 'world-rest',
+  },
+]
+
+/**
+ * The starter track for younger explorers: the big shapes of the world first,
+ * then home. These units reuse the continent and ocean places from
+ * "Continents & Oceans", so anything learned here counts there too.
+ * The home unit is built from the home state a grown-up picks (see factsForUnit).
+ */
+export const STARTER_UNITS: Unit[] = [
+  {
+    id: 'starter-continents',
+    title: 'The Seven Continents',
+    subtitle: 'The big pieces of land on Earth',
+    order: 0.1,
+    theme: 'Starter',
+    starter: true,
+    factIds: ['cont-na', 'cont-sa', 'cont-eu', 'cont-af', 'cont-as', 'cont-au', 'cont-an'],
+  },
+  {
+    id: 'starter-oceans',
+    title: 'The Five Oceans',
+    subtitle: 'The great big waters around the land',
+    order: 0.2,
+    theme: 'Starter',
+    starter: true,
+    unlockAfter: 'starter-continents',
+    factIds: ['ocean-pacific', 'ocean-atlantic', 'ocean-indian', 'ocean-southern', 'ocean-arctic'],
+  },
+  {
+    id: 'starter-home',
+    title: 'Our Home State',
+    subtitle: 'Where we live, and the states next door',
+    order: 0.3,
+    theme: 'Starter',
+    starter: true,
+    unlockAfter: 'starter-oceans',
   },
 ]
 

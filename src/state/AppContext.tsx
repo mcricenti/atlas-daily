@@ -15,6 +15,7 @@ import {
   type AppState,
   type DuelRecord,
   type Explorer,
+  type NewExplorerOptions,
   type ParentGate,
 } from '../lib/storage'
 import { requestPersistentStorage } from '../lib/persist'
@@ -23,7 +24,7 @@ type AppContextValue = {
   state: AppState
   active: Explorer | null
   setActiveExplorer: (id: string) => void
-  addExplorer: (name: string) => void
+  addExplorer: (name: string, options?: NewExplorerOptions) => void
   updateExplorer: (explorer: Explorer) => void
   renameExplorer: (id: string, name: string) => void
   deleteExplorer: (id: string) => void
@@ -62,13 +63,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, activeExplorerId: id }))
   }, [])
 
-  const addExplorer = useCallback((name: string) => {
-    const explorer = createExplorer(name)
-    setState((s) => ({
-      ...s,
-      explorers: [...s.explorers, explorer],
-      activeExplorerId: explorer.id,
-    }))
+  const addExplorer = useCallback((name: string, options: NewExplorerOptions = {}) => {
+    setState((s) => {
+      // A new sibling shares the family's home state.
+      const homeState = options.homeState ?? s.explorers.find((e) => e.homeState)?.homeState
+      const explorer = createExplorer(name, { ...options, homeState })
+      return {
+        ...s,
+        explorers: [...s.explorers, explorer],
+        activeExplorerId: explorer.id,
+      }
+    })
   }, [])
 
   const updateExplorer = useCallback((explorer: Explorer) => {

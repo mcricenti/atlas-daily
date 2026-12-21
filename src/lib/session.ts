@@ -1,4 +1,4 @@
-import { FACTS, factsForUnit, distractorsFor, type GeoFact } from '../data/curriculum'
+import { FACTS, factsForUnit, distractorsFor, unitHasFact, type GeoFact } from '../data/curriculum'
 import { ISO2 } from '../data/flags'
 import { CAPITAL_COORDS } from '../data/geo/capitalCoords'
 import { GEO_FACTS } from '../data/geo/geoFacts'
@@ -318,7 +318,7 @@ function listNames(names: string[]): string {
 export function makeReview(explorer: Explorer, fact: GeoFact, minTier: 1 | 2 | 3 = 1): LessonStep {
   const tier = Math.max(minTier, tierFor(explorer.cards[fact.id])) as 1 | 2 | 3
   const step = makeQuestion(fact, pick(modesFor(fact, tier)), TIER_LABEL[tier])
-  step.fromEarlierUnit = fact.unitId !== explorer.currentUnitId
+  step.fromEarlierUnit = !unitHasFact(explorer.currentUnitId, fact, explorer)
   return step
 }
 
@@ -361,7 +361,7 @@ export function buildDailySession(explorer: Explorer): LessonStep[] {
         : due.length >= 8
           ? Math.min(2, limit)
           : limit
-  const newFacts = factsForUnit(explorer.currentUnitId)
+  const newFacts = factsForUnit(explorer.currentUnitId, explorer)
     .filter((f) => !explorer.introduced.includes(f.id))
     .slice(0, newCount)
 
@@ -372,7 +372,7 @@ export function buildDailySession(explorer: Explorer): LessonStep[] {
         (f) =>
           explorer.introduced.includes(f.id) &&
           !reviewFacts.some((r) => r.id === f.id) &&
-          f.unitId === explorer.currentUnitId,
+          unitHasFact(explorer.currentUnitId, f, explorer),
       ),
     )
     reviewFacts = [...reviewFacts, ...extra].slice(0, MIN_REVIEWS)
@@ -436,7 +436,7 @@ export function buildUnitDrillSession(
   unitId: string,
   count = 10,
 ): LessonStep[] {
-  const unitFacts = factsForUnit(unitId)
+  const unitFacts = factsForUnit(unitId, explorer)
   const chosen = shuffle(unitFacts).slice(0, Math.min(count, unitFacts.length))
   return chosen.map((f) => {
     const introduced = explorer.introduced.includes(f.id)

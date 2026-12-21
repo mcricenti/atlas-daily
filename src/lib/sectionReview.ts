@@ -53,10 +53,10 @@ function shuffle<T>(arr: T[]): T[] {
   return [...arr].sort(() => Math.random() - 0.5)
 }
 
-export function buildSectionReview(unitId: string): SectionReviewSheet | null {
+export function buildSectionReview(unitId: string, homeState?: string): SectionReviewSheet | null {
   const unit = getUnit(unitId)
   if (!unit) return null
-  const facts = factsForUnit(unitId)
+  const facts = factsForUnit(unitId, { homeState })
   if (!facts.length) return null
 
   const placeLabel = placeLabelFor(facts)
