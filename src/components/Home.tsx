@@ -1,4 +1,5 @@
 import { backupDue } from '../lib/persist'
+import { reportSeenThisWeek } from '../lib/weeklyReport'
 import { useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { UNITS, getUnit, trailUnits } from '../data/curriculum'
@@ -414,9 +415,11 @@ export function Home({
           onClick={onOpenGrownUps}
           className="rounded-xl bg-white/70 px-3 py-2 text-sm font-bold text-ocean-700"
         >
-          {backupDue(state.lastBackupAt, state.explorers.some((e) => e.introduced.length > 0))
+          {backupDue(state.lastBackupAt, state.explorers.some((e) => e.introduced.length > 0)) && !state.cloud
             ? 'Grown-ups · time for a backup'
-            : 'Grown-ups'}
+            : !reportSeenThisWeek() && state.explorers.some((e) => e.log.length > 0)
+              ? 'Grown-ups · new weekly report'
+              : 'Grown-ups'}
         </button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CloudSaving } from './CloudSaving'
+import { WeeklyReportCard } from './WeeklyReportCard'
 import { FACTS, factsForUnit, getUnit, homeStateChoices, isStarterUnit, trailUnits } from '../data/curriculum'
 import { ISO2 } from '../data/flags'
 import { dueFacts } from '../lib/session'
@@ -113,6 +114,7 @@ export function GrownUps({ explorers, onBack, onPracticeTricky }: Props) {
 
       {explorer ? (
         <>
+          <WeeklyReportCard explorer={explorer} />
           <Report
             explorer={explorer}
             onPracticeTricky={() => onPracticeTricky(explorer.id)}

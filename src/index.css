@@ -260,3 +260,19 @@ button {
   0% { opacity: 0.95; }
   100% { opacity: 0; }
 }
+
+/* Grown-ups "Print" on the weekly report prints just the report. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .weekly-report,
+  .weekly-report * {
+    visibility: visible;
+  }
+  .weekly-report {
+    position: absolute;
+    inset: 0 0 auto 0;
+    box-shadow: none;
+  }
+}
