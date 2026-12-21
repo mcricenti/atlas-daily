@@ -18,8 +18,9 @@ Progressive path:
 8. Oceania & rest-of-world countries & capitals
 9. Rivers, mountains & landmarks
 
-Plus three **Explorer tracks** beside the trail: map skills, rivers/mountains/biomes, and flags & capitals
-(see below).
+Plus nine **Explorer tracks** beside the trail: map skills, rivers/mountains/biomes, flags & capitals,
+Earth in space, weather & climate, volcanoes & earthquakes, people & cultures, where things come from, and
+famous landmarks (see below).
 
 **Starter path for younger explorers (about 4–6):** tick "Younger explorer" when adding a child, or pick
 "Starter" under their settings in Grown-ups. They learn the 7 continents, then the 5 oceans, then
@@ -34,7 +35,7 @@ The extra countries live in `src/data/curriculum-facts-more.ts`.
 
 ## Explorer tracks (extra lessons beside the trail)
 
-Three short side lessons on Home, about 3 minutes each, so the app keeps growing past naming places.
+Nine short side lessons on Home, about 3 minutes each, so the app keeps growing past naming places.
 They don't change the 10-minute daily lesson. Each item is a spaced-review card with the same rules as
 places (taught first, then practised; a right answer counts once a day and only when due; misses come back
 later in the lesson; questions get harder from level 1 to 3; read-aloud reads questions and choices).
@@ -51,9 +52,29 @@ later in the lesson; questions get harder from level 1 to 3; read-aloud reads qu
 - **Flags & capitals**: each place gets its own flag card and capital card once it is **Strong** (3 spaced
   reviews right) in the daily lessons, so well-known places keep coming back: flag → country, pick the flag
   among look-alikes, capital → place, and typing the capital.
+- **Earth in space** (open from the start): Earth spinning, day and night, sunrise in the east, a year around
+  the sun, the moon, the tilt and the seasons, opposite seasons in the south, warm near the equator, the
+  midnight sun, then **time zones** (hidden on the starter path), with clocks side by side. At level 3 it can
+  ask which time zone the home state is in (states split between two zones are never asked).
+- **Weather & climate** (open from the start): weather versus climate, weather tools, the water cycle, snow,
+  four climate zones tied to the biomes (tropical, dry, temperate, polar), colder up high, and big storms
+  (thunder and lightning, hurricanes, tornadoes).
+- **Volcanoes & earthquakes** (open from the start): Earth's layers, plates and how they move, volcanoes,
+  the Ring of Fire on the map, Hawaii, Iceland, Mount St. Helens, Vesuvius and Pompeii, earthquakes, the San
+  Andreas Fault, Japan, tsunamis, and "drop, cover and hold on".
+- **People & cultures**: a card for each of 25 countries (a food, the language, a celebration or home) that
+  opens once that country has been met in the daily lessons, like flags & capitals. Wrong choices are known
+  countries first, and never a country the question also fits.
+- **Where things come from** (open from the start): chocolate, vanilla, maple syrup, bananas, oranges,
+  avocados, rice, coffee, tea, a cotton T-shirt, wool and a phone, with the growers shaded and a dashed trip
+  to the United States on the map.
+- **Famous landmarks** (open from the start): 18 landmarks, from the Statue of Liberty to the Sydney Opera
+  House, placed on the map. Landmarks that are already daily-lesson places (the Great Wall, the Grand Canyon,
+  Niagara Falls and others) are left out so they aren't reviewed twice.
 
 A unit inside a track opens when every item in the one before it has been met and most were answered right
-on two different days. Track cards live in each child's saved cards under `ms-…`, `pg-…` and `fc-…` ids, so
+on two different days. Track cards live in each child's saved cards under `ms-…`, `pg-…`, `fc-…`, `sp-…`,
+`wc-…`, `vq-…`, `pc-…`, `wf-…` and `fl-…` ids, so
 they save, back up and sync between tablets like everything else; they don't count as places on the trail,
 in My Atlas or for the weekly challenge. Logic: `src/lib/tracks.ts`; content: `src/data/tracks/`;
 screens: `src/components/TrackPlayer.tsx`, `src/components/TrackVisual.tsx`. Fixed track lines are listed

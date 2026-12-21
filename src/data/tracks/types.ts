@@ -12,7 +12,16 @@
  */
 import type { Explorer } from '../../lib/storage'
 
-export type TrackId = 'map-skills' | 'physical' | 'flags-capitals'
+export type TrackId =
+  | 'map-skills'
+  | 'physical'
+  | 'flags-capitals'
+  | 'earth-space'
+  | 'weather'
+  | 'volcanoes'
+  | 'people'
+  | 'where-from'
+  | 'landmarks'
 
 export type Dir = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
 
@@ -27,6 +36,21 @@ export type KeySymbol =
   | 'border'
 
 export type BiomeId = 'rainforest' | 'desert' | 'grassland' | 'tundra' | 'taiga' | 'polar'
+
+/** Diagrams for Earth in space, weather, and volcanoes & earthquakes. */
+export type EarthScene =
+  | 'daynight'
+  | 'sunrise'
+  | 'orbit'
+  | 'moon'
+  | 'tilt-june'
+  | 'tilt-december'
+  | 'layers'
+  | 'plates-apart'
+  | 'plates-together'
+  | 'plates-slide'
+  | 'volcano'
+  | 'water-cycle'
 
 /** A [longitude, latitude] pair. */
 export type LonLat = [number, number]
@@ -50,6 +74,11 @@ export type Visual =
   | { type: 'grid'; mark?: GridMark; dot?: LonLat; labels?: boolean }
   | { type: 'flag'; factId: string }
   | { type: 'biome'; biome: BiomeId }
+  | { type: 'earth'; scene: EarthScene }
+  /** Clock faces side by side, e.g. the U.S. time zones */
+  | { type: 'clocks'; clocks: { label: string; hour: number }[] }
+  /** A row of big pictures (foods, weather, things), like the biome scenes */
+  | { type: 'scene'; items: string[]; sky?: string; ground?: string }
   | {
       type: 'world'
       /** Camera frame [west, north, east, south] */
@@ -57,7 +86,10 @@ export type Visual =
       line?: LonLat[]
       area?: LonLat[]
       at?: LonLat
-      style: 'river' | 'range' | 'desert' | 'point'
+      /** Extra dots, e.g. volcanoes */
+      points?: LonLat[]
+      /** ring = the Ring of Fire; route = a dashed trip from `line`'s first point to its last */
+      style: 'river' | 'range' | 'desert' | 'point' | 'ring' | 'route'
       /** Country fact ids to shade (only on teaching cards, so nothing is given away) */
       fills?: string[]
       center?: number
@@ -90,6 +122,8 @@ export type TrackItem = {
   title: string
   /** Direct teaching before the first question; skipped for flags & capitals */
   teach?: { lines: string[]; visual?: Visual }
+  /** Opens only once the child has met this place in daily lessons (people & cultures) */
+  placeId?: string
   /** One question at the given difficulty (1 = just learned, 3 = knows it well) */
   ask: (tier: Tier, explorer: Explorer | null) => TrackQuestion
 }

@@ -1,5 +1,7 @@
 /**
- * Explorer tracks (map skills, physical geography, flags & capitals): which
+ * Explorer tracks (map skills, physical geography, flags & capitals, Earth in
+ * space, weather, volcanoes, people & cultures, where things come from,
+ * landmarks): which
  * units are open for a child, what is new or due, and the short lesson that
  * mixes them. Track cards use the same spaced-review rules as places
  * (`answerCard` in srs.ts: a right answer counts once a day, only when due).
@@ -20,6 +22,19 @@ import type { Explorer } from './storage'
 /** Physical geography is asked through known places, so it opens after a few. */
 export const PHYSICAL_OPENS_AT = 10
 const MAX_REVIEWS = 8
+
+/** Tracks that open place by place, as places are met in daily lessons, not unit by unit. */
+const BY_PLACE: TrackId[] = ['flags-capitals', 'people']
+
+function itemOpen(explorer: Explorer, item: TrackItem): boolean {
+  if (item.track === 'flags-capitals') return fcItemOpen(explorer, item.id)
+  return !item.placeId || explorer.introduced.includes(item.placeId)
+}
+
+function placeStarted(explorer: Explorer, item: TrackItem): number {
+  const place = item.track === 'flags-capitals' ? baseFactId(item.id) : item.placeId
+  return explorer.cards[place ?? '']?.introducedAt ?? 0
+}
 const DAY = 24 * 60 * 60 * 1000
 
 export type TrackStep = {
@@ -84,7 +99,7 @@ export function trackUnitLearned(explorer: Explorer, unitId: string): boolean {
 /** Units the child can learn from now. Flags & capitals open place by place instead. */
 export function openTrackUnits(explorer: Explorer, track: TrackId): TrackUnit[] {
   const units = trackUnitsFor(explorer, track)
-  if (track === 'flags-capitals') return units
+  if (BY_PLACE.includes(track)) return units
   const open: TrackUnit[] = []
   for (const u of units) {
     open.push(u)
@@ -95,10 +110,9 @@ export function openTrackUnits(explorer: Explorer, track: TrackId): TrackUnit[] 
 
 /** Every item this child can meet in the track right now (open units, Strong places). */
 function availableItems(explorer: Explorer, track: TrackId): TrackItem[] {
-  if (track === 'flags-capitals') {
-    const started = (item: TrackItem) => explorer.cards[baseFactId(item.id) ?? '']?.introducedAt ?? 0
-    return TRACK_ITEMS.filter((i) => i.track === track && fcItemOpen(explorer, i.id)).sort(
-      (a, b) => started(a) - started(b),
+  if (BY_PLACE.includes(track)) {
+    return TRACK_ITEMS.filter((i) => i.track === track && itemOpen(explorer, i)).sort(
+      (a, b) => placeStarted(explorer, a) - placeStarted(explorer, b),
     )
   }
   const open = new Set(openTrackUnits(explorer, track).map((u) => u.id))
@@ -115,6 +129,9 @@ export function trackLock(explorer: Explorer, track: TrackId): string | null {
   }
   if (track === 'flags-capitals' && availableItems(explorer, track).length === 0) {
     return 'Opens when a place in your lessons is Strong'
+  }
+  if (track === 'people' && availableItems(explorer, track).length === 0) {
+    return 'Opens as you meet countries in your lessons'
   }
   return null
 }
@@ -150,7 +167,7 @@ export type TrackSummary = {
 export function trackSummary(explorer: Explorer, track: TrackId, now = Date.now()): TrackSummary {
   const lock = trackLock(explorer, track)
   const universe =
-    track === 'flags-capitals'
+    BY_PLACE.includes(track)
       ? availableItems(explorer, track)
       : trackUnitsFor(explorer, track).flatMap((u) => trackItemsForUnit(u.id))
   const fresh = newTrackItems(explorer, track)
