@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CloudSaving } from './CloudSaving'
 import { FACTS, factsForUnit, getUnit, homeStateChoices, isStarterUnit, trailUnits } from '../data/curriculum'
 import { ISO2 } from '../data/flags'
 import { dueFacts } from '../lib/session'
@@ -133,6 +134,7 @@ export function GrownUps({ explorers, onBack, onPracticeTricky }: Props) {
       )}
 
       <AudioControls />
+      <CloudSaving />
       <ProgressSafety state={state} saveFailed={saveFailed} />
       <BackupRestore state={state} onImport={importState} onBackedUp={markBackedUp} />
       <ChangePin onReset={() => setParentGate({})} />
@@ -548,7 +550,10 @@ function ProgressSafety({ state, saveFailed }: { state: AppState; saveFailed: bo
   }, [])
 
   return (
-    <Card title="Keeping progress safe" note="Progress is saved on this tablet only">
+    <Card
+      title="Keeping progress safe"
+      note={state.cloud ? 'Saved on this tablet and in the cloud' : 'Progress is saved on this tablet only'}
+    >
       <ul className="space-y-2 text-sm font-semibold text-ocean-900">
         {saveFailed && (
           <li className="rounded-xl bg-coral/15 px-3 py-2 font-extrabold text-coral">
@@ -594,7 +599,7 @@ function ProgressSafety({ state, saveFailed }: { state: AppState; saveFailed: bo
             type="button"
             onClick={() => {
               if (confirm('Replace all explorers on this tablet with the copy from when the app opened?')) {
-                importState(dayCopy.state)
+                importState(dayCopy.state, { undo: true })
               }
             }}
             className="rounded-xl bg-sand-100 px-3 py-2 text-xs font-extrabold text-ocean-900"
@@ -657,8 +662,10 @@ function AudioControls() {
 
 /** What goes into a backup file or transfer code: progress, never the grown-ups PIN. */
 function exportable(state: AppState) {
-  const { parentGate: _gate, ...rest } = state
+  // Never the PIN, and never the family code (it opens the family's cloud copy).
+  const { parentGate: _gate, cloud: _cloud, ...rest } = state
   void _gate
+  void _cloud
   return { ...rest, lastBackupAt: Date.now() }
 }
 

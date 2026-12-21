@@ -25,6 +25,8 @@ self.addEventListener('fetch', (event) => {
   const sameSite = url.origin === self.location.origin
   const fonts = url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com'
   if (!sameSite && !fonts) return
+  // Cloud saving must always talk to the server, never to a saved copy.
+  if (sameSite && url.pathname.includes('/api/')) return
 
   if (req.mode === 'navigate') {
     event.respondWith(
