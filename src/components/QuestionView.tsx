@@ -26,7 +26,7 @@ type Props = {
 
 type Feedback = 'correct' | 'close' | 'wrong' | null
 
-function Tap({
+export function Tap({
   onTap,
   disabled,
   className,
@@ -397,7 +397,7 @@ function wrongLine(step: LessonStep) {
   }
 }
 
-function HearButton({ text, className = '' }: { text: string; className?: string }) {
+export function HearButton({ text, className = '' }: { text: string; className?: string }) {
   return (
     <button
       type="button"
@@ -415,7 +415,7 @@ function HearButton({ text, className = '' }: { text: string; className?: string
   )
 }
 
-function Mark({ ok = false }: { ok?: boolean }) {
+export function Mark({ ok = false }: { ok?: boolean }) {
   return ok ? (
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
       <circle cx="12" cy="12" r="11" fill="#2f6f4e" />

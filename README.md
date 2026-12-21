@@ -18,6 +18,9 @@ Progressive path:
 8. Oceania & rest-of-world countries & capitals
 9. Rivers, mountains & landmarks
 
+Plus three **Explorer tracks** beside the trail: map skills, rivers/mountains/biomes, and flags & capitals
+(see below).
+
 **Starter path for younger explorers (about 4–6):** tick "Younger explorer" when adding a child, or pick
 "Starter" under their settings in Grown-ups. They learn the 7 continents, then the 5 oceans, then
 "Our Home State" (the home state picked in Grown-ups and up to three states next door), and then join the
@@ -28,6 +31,33 @@ one is picked). Logic: `STARTER_UNITS` in `src/data/curriculum-types.ts`, `facts
 
 Disputed places (Taiwan, Palestine, Kosovo, Western Sahara) and territories of other countries are left out.
 The extra countries live in `src/data/curriculum-facts-more.ts`.
+
+## Explorer tracks (extra lessons beside the trail)
+
+Three short side lessons on Home, about 3 minutes each, so the app keeps growing past naming places.
+They don't change the 10-minute daily lesson. Each item is a spaced-review card with the same rules as
+places (taught first, then practised; a right answer counts once a day and only when due; misses come back
+later in the lesson; questions get harder from level 1 to 3; read-aloud reads questions and choices).
+
+- **Map skills** (open from the start): the compass rose (N, E, S, W and "Never Eat Soggy Waffles"),
+  reading a map key on a practice map, the in-between directions, then **latitude & longitude** (equator,
+  prime meridian, hemispheres, degrees and the poles, reading coordinates). Latitude & longitude is hidden on
+  the starter path. Higher levels use places the child knows: "Which way do you go from Ohio to Michigan?",
+  "Is Brazil in the Northern or Southern Hemisphere?", "Which place is near 40°N, 80°W?".
+- **Rivers, mountains & biomes** (opens after 10 places): 8 great rivers, 7 mountain ranges, 6 deserts and
+  6 biomes, drawn on the world map. Questions go through known places: "The Andes are in which of these
+  countries?" (answer: a country the child has learned), "Which desert is in Mongolia?", "Which biome covers a
+  lot of Brazil?". Before countries are known, it asks which continent. The starter path begins with biomes.
+- **Flags & capitals**: each place gets its own flag card and capital card once it is **Strong** (3 spaced
+  reviews right) in the daily lessons, so well-known places keep coming back: flag → country, pick the flag
+  among look-alikes, capital → place, and typing the capital.
+
+A unit inside a track opens when every item in the one before it has been met and most were answered right
+on two different days. Track cards live in each child's saved cards under `ms-…`, `pg-…` and `fc-…` ids, so
+they save, back up and sync between tablets like everything else; they don't count as places on the trail,
+in My Atlas or for the weekly challenge. Logic: `src/lib/tracks.ts`; content: `src/data/tracks/`;
+screens: `src/components/TrackPlayer.tsx`, `src/components/TrackVisual.tsx`. Fixed track lines are listed
+for recorded narration in `src/lib/trackVoiceLines.ts`.
 
 ## How a lesson works
 

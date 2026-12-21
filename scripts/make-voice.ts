@@ -31,6 +31,7 @@ import { buildAtlas, centerLonFor, isUsFact } from '../src/lib/geoData'
 import { narrationLines, tourContextFor } from '../src/lib/tour'
 import { speakableText, voiceKey } from '../src/lib/voiceKey'
 import { placeVoiceLines } from '../src/lib/voiceLines'
+import { trackVoiceLines } from '../src/lib/trackVoiceLines'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const voiceDir = join(root, 'public', 'voice')
@@ -69,6 +70,8 @@ function allLines(): string[] {
   // Questions, answer choices and the 🔊 buttons in lessons and map games.
   if (!args.has('--tours-only')) {
     for (const fact of FACTS) for (const line of placeVoiceLines(fact)) lines.add(line)
+    // Explorer tracks: teaching cards, fixed questions and answer choices.
+    for (const line of trackVoiceLines()) lines.add(line)
   }
   return [...lines]
 }

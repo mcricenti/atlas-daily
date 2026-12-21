@@ -10,6 +10,8 @@ import { HeadToHead } from './components/HeadToHead'
 import { GrownUps } from './components/GrownUps'
 import { ExplorerShop } from './components/ExplorerShop'
 import { MapGames } from './components/MapGames'
+import { TrackPlayer } from './components/TrackPlayer'
+import type { TrackId } from './data/tracks'
 import { markPlacementCleared } from './lib/storage'
 
 type Screen =
@@ -26,12 +28,14 @@ type Screen =
   | 'duel'
   | 'shop'
   | 'grownups'
+  | 'track'
 
 function Shell() {
   const [screen, setScreenRaw] = useState<Screen>('home')
   const [reviewUnitId, setReviewUnitId] = useState<string | null>(null)
   const [placementUnitId, setPlacementUnitId] = useState<string | null>(null)
   const [drillUnitId, setDrillUnitId] = useState<string | null>(null)
+  const [trackId, setTrackId] = useState<TrackId | null>(null)
   const { state, active, setActiveExplorer, updateExplorer, recordDuel } = useApp()
 
   function setScreen(next: Screen) {
@@ -51,6 +55,10 @@ function Shell() {
       onOpenDuel={() => setScreen('duel')}
       onOpenShop={() => setScreen('shop')}
       onOpenGrownUps={() => setScreen('grownups')}
+      onStartTrack={(id) => {
+        setTrackId(id)
+        setScreen('track')
+      }}
     />
   )
 
@@ -89,6 +97,17 @@ function Shell() {
               setPlacementUnitId(unitId)
               setScreen('placement')
             }}
+          />
+        </div>
+      )}
+      {screen === 'track' && trackId && active && (
+        <div className="px-4 py-8">
+          <TrackPlayer
+            key={`${trackId}-${active.id}`}
+            explorer={active}
+            track={trackId}
+            onUpdate={updateExplorer}
+            onExit={() => setScreen('home')}
           />
         </div>
       )}

@@ -55,6 +55,19 @@ export function WeeklyReportCard({ explorer }: { explorer: Explorer }) {
             : 'Every place in this unit has been taught; reviews and the unit map challenge come next.'}{' '}
           {r.reviewsNextWeek} learned places come back for review in the next 7 days.
         </Block>
+        {r.tracks.length > 0 && (
+          <Block title="Explorer tracks">
+            <ul className="mt-1 space-y-0.5">
+              {r.tracks.map((t) => (
+                <li key={t.title}>
+                  <b>{t.title}:</b>{' '}
+                  {t.learned.length ? `new this week: ${t.learned.slice(0, 10).join(', ')}${t.learned.length > 10 ? ` and ${t.learned.length - 10} more` : ''}` : 'nothing new this week'}{' '}
+                  <span className="text-ocean-700">({t.strong} of {t.met} met are strong)</span>
+                </li>
+              ))}
+            </ul>
+          </Block>
+        )}
         <Block title="Keeps missing (last 2 weeks)">
           {r.keepMissing.length ? (
             <ul className="mt-1 space-y-0.5">
