@@ -1,3 +1,4 @@
+import { backupDue } from '../lib/persist'
 import { useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { UNITS, getUnit } from '../data/curriculum'
@@ -399,7 +400,9 @@ export function Home({
           onClick={onOpenGrownUps}
           className="rounded-xl bg-white/70 px-3 py-2 text-sm font-bold text-ocean-700"
         >
-          Grown-ups
+          {backupDue(state.lastBackupAt, state.explorers.some((e) => e.introduced.length > 0))
+            ? 'Grown-ups · time for a backup'
+            : 'Grown-ups'}
         </button>
       </div>
     </div>

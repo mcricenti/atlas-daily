@@ -70,9 +70,25 @@ export type AppState = {
   explorers: Explorer[]
   activeExplorerId: string | null
   duelHistory?: DuelRecord[]
+  /** When a grown-up last downloaded a backup file or copied a transfer code */
+  lastBackupAt?: number
+  /** Grown-ups lock: a hashed PIN and failed-try tracking (see lib/parentGate.ts) */
+  parentGate?: ParentGate
+}
+
+export type ParentGate = {
+  /** Salted SHA-256 of the parent PIN; never the PIN itself */
+  pinHash?: string
+  salt?: string
+  failedTries?: number
+  lockedUntil?: number
 }
 
 const KEY = 'atlas-daily-v1'
+/** A copy of the progress as it was at the start of the day, to undo a mistake. */
+const DAY_COPY_KEY = 'atlas-daily-v1-start-of-day'
+/** Saved text that could not be read, kept so a broken save is never overwritten. */
+const UNREADABLE_KEY = 'atlas-daily-v1-unreadable'
 
 /** Local calendar date (not UTC), so evening lessons count for the right day. */
 export function todayKey(d = new Date()): string {
@@ -107,21 +123,75 @@ export function normalizeState(raw: unknown): AppState {
     explorers,
     activeExplorerId,
     duelHistory: Array.isArray(parsed.duelHistory) ? parsed.duelHistory.slice(-30) : [],
+    lastBackupAt: typeof parsed.lastBackupAt === 'number' ? parsed.lastBackupAt : undefined,
+    parentGate:
+      parsed.parentGate && typeof parsed.parentGate === 'object' ? parsed.parentGate : undefined,
   }
+}
+
+function emptyState(): AppState {
+  return { explorers: [], activeExplorerId: null, duelHistory: [] }
 }
 
 export function loadState(): AppState {
+  let raw: string | null = null
   try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return { explorers: [], activeExplorerId: null, duelHistory: [] }
-    return normalizeState(JSON.parse(raw))
+    raw = localStorage.getItem(KEY)
   } catch {
-    return { explorers: [], activeExplorerId: null, duelHistory: [] }
+    return emptyState()
+  }
+  if (!raw) return emptyState()
+  try {
+    const state = normalizeState(JSON.parse(raw))
+    keepStartOfDayCopy(raw)
+    return state
+  } catch {
+    // Never let an unreadable save be replaced by an empty one: set it aside first.
+    try {
+      if (!localStorage.getItem(UNREADABLE_KEY)) localStorage.setItem(UNREADABLE_KEY, raw)
+    } catch {
+      /* storage full: nothing more we can do */
+    }
+    return emptyState()
   }
 }
 
-export function saveState(state: AppState): void {
-  localStorage.setItem(KEY, JSON.stringify(state))
+/** Saves progress; false if the browser refused (for example, storage is full). */
+export function saveState(state: AppState): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Once a day, keep a copy of the progress as it was when the app opened. */
+function keepStartOfDayCopy(raw: string) {
+  try {
+    const existing = localStorage.getItem(DAY_COPY_KEY)
+    const today = todayKey()
+    if (existing) {
+      const parsed = JSON.parse(existing) as { day?: string }
+      if (parsed.day === today) return
+    }
+    localStorage.setItem(DAY_COPY_KEY, JSON.stringify({ day: today, t: Date.now(), raw }))
+  } catch {
+    /* a missing copy is fine; the main save matters more */
+  }
+}
+
+/** The start-of-day copy, if there is one: when it was taken and the progress in it. */
+export function loadStartOfDayCopy(): { t: number; state: AppState } | null {
+  try {
+    const existing = localStorage.getItem(DAY_COPY_KEY)
+    if (!existing) return null
+    const parsed = JSON.parse(existing) as { t?: number; raw?: string }
+    if (!parsed.raw || !parsed.t) return null
+    return { t: parsed.t, state: normalizeState(JSON.parse(parsed.raw)) }
+  } catch {
+    return null
+  }
 }
 
 export function createExplorer(name: string): Explorer {
