@@ -4,6 +4,7 @@
  * already saved on the tablet (or in the cloud), so it works offline.
  */
 import { factsForUnit, getFact, getUnit, type GeoFact } from '../data/curriculum'
+import { TRACKS, TRACK_ITEMS } from '../data/tracks'
 import { isDue } from './srs'
 import { todayKey, unitProgress, type Explorer } from './storage'
 
@@ -30,7 +31,11 @@ export type WeeklyReport = {
   /** Places already learned that come back for review in the next 7 days */
   reviewsNextWeek: number
   keepMissing: MissedPlace[]
+  /** Explorer tracks: what was met this week in each, and how many are strong */
+  tracks: TrackWeek[]
 }
+
+export type TrackWeek = { title: string; learned: string[]; met: number; strong: number }
 
 export function weeklyReport(explorer: Explorer, now = Date.now()): WeeklyReport {
   const from = now - 7 * DAY
@@ -76,7 +81,23 @@ export function weeklyReport(explorer: Explorer, now = Date.now()): WeeklyReport
     .sort((a, b) => b.misses - a.misses || b.misses / b.tries - a.misses / a.tries)
     .slice(0, 6)
 
+  const tracks: TrackWeek[] = TRACKS.map((t) => {
+    const items = TRACK_ITEMS.filter((i) => i.track === t.id && explorer.cards[i.id]?.introducedAt)
+    return {
+      title: t.title,
+      learned: items
+        .filter((i) => {
+          const at = explorer.cards[i.id].introducedAt ?? 0
+          return at >= from && at < now
+        })
+        .map((i) => i.title),
+      met: items.length,
+      strong: items.filter((i) => (explorer.cards[i.id].repetitions ?? 0) >= 3).length,
+    }
+  }).filter((t) => t.met > 0)
+
   return {
+    tracks,
     from,
     to: now,
     daysPracticed: new Set(week.map((l) => todayKey(new Date(l.t)))).size,
@@ -124,6 +145,11 @@ export function weeklyReportText(name: string, r: WeeklyReport): string {
         : 'nothing stands out'
     }.`,
   )
+  for (const t of r.tracks) {
+    lines.push(
+      `${t.title}: ${t.learned.length ? `new this week: ${t.learned.slice(0, 10).join(', ')}${t.learned.length > 10 ? ` and ${t.learned.length - 10} more` : ''}` : 'nothing new this week'} (${t.strong} of ${t.met} met are strong).`,
+    )
+  }
   return lines.join('\n')
 }
 

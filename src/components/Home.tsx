@@ -17,6 +17,8 @@ import { dueFacts, sessionMeta } from '../lib/session'
 import { loadSfxPref, playTap, saveSfxPref } from '../lib/sfx'
 import { UNIT_ICONS } from '../data/unitIcons'
 import { TrophyIcon } from './Trophy'
+import { TRACKS, type TrackId } from '../data/tracks'
+import { trackSummary } from '../lib/tracks'
 
 type Props = {
   onStartLesson: () => void
@@ -28,6 +30,7 @@ type Props = {
   onOpenDuel: () => void
   onOpenShop: () => void
   onOpenGrownUps: () => void
+  onStartTrack: (track: TrackId) => void
 }
 
 export function Home({
@@ -40,6 +43,7 @@ export function Home({
   onOpenDuel,
   onOpenShop,
   onOpenGrownUps,
+  onStartTrack,
 }: Props) {
   const { state, active, addExplorer, setActiveExplorer } = useApp()
   const [name, setName] = useState('')
@@ -326,6 +330,62 @@ export function Home({
           onClick={onOpenDuel}
           icon={<span className="text-3xl">⚔️</span>}
         />
+      </section>
+
+      <section className="mt-10">
+        <div className="mb-3 flex items-end justify-between">
+          <h3 className="font-display text-2xl text-ocean-950">Explorer tracks</h3>
+          <p className="text-sm font-semibold text-ocean-700">Short extra lessons, about 3 minutes</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {TRACKS.map((t) => {
+            const s = trackSummary(active, t.id)
+            const ready = !s.lock && (s.due > 0 || s.fresh > 0)
+            const sub = s.lock
+              ? s.lock
+              : s.due && s.fresh
+                ? `${s.due} to review · new: ${s.nextUnit?.title ?? 'more'}`
+                : s.due
+                  ? `${s.due} to review`
+                  : s.fresh
+                    ? `New: ${s.nextUnit?.title ?? 'more to learn'}`
+                    : 'All caught up for today'
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => onStartTrack(t.id)}
+                disabled={Boolean(s.lock) && s.due === 0}
+                className={`rounded-2xl border px-4 py-3.5 text-left transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-60 ${
+                  ready ? 'border-amber bg-amber/15' : 'border-ocean-900/10 bg-white/75 hover:bg-white'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <span className="text-3xl" aria-hidden>
+                    {t.icon}
+                  </span>
+                  <span>
+                    <span className="block font-extrabold text-ocean-950">{t.title}</span>
+                    <span className="block text-sm font-semibold text-ocean-700">{sub}</span>
+                  </span>
+                </span>
+                {s.total > 0 && !s.lock && (
+                  <span className="mt-3 block">
+                    <span className="block h-2 overflow-hidden rounded-full bg-ocean-900/10">
+                      <span
+                        className="block h-full rounded-full bg-gradient-to-r from-sea-300 to-amber"
+                        style={{ width: `${Math.round((s.strong / s.total) * 100)}%` }}
+                      />
+                    </span>
+                    <span className="mt-1 block text-xs font-bold text-ocean-700">
+                      {s.met}/{s.total} met · {s.strong} strong
+                    </span>
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
       </section>
 
       <section className="mt-10">
