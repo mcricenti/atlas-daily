@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import type { GeoFact } from '../../data/curriculum'
 import { flagUrl } from '../../data/flags'
 import { FUN_FACTS } from '../../data/funFacts'
-import { photoFor, type PlacePhoto } from '../../lib/placePhoto'
+import { photoFor } from '../../lib/placePhoto'
+import { PhotoPanel } from '../PhotoPanel'
 
-/** After an answer: a photo (when online), the flag, and one fun fact. */
+/** After an answer: a photo of the place (when online), the flag, and one fun fact. */
 export function PlaceReveal({
   fact,
   tone,
@@ -19,16 +20,8 @@ export function PlaceReveal({
   onNext: () => void
   nextLabel?: string
 }) {
-  const [photo, setPhoto] = useState<{ id: string; photo: PlacePhoto | null } | null>(null)
-  useEffect(() => {
-    let live = true
-    photoFor(fact).then((p) => live && setPhoto({ id: fact.id, photo: p }))
-    return () => {
-      live = false
-    }
-  }, [fact])
-  const shown = photo?.id === fact.id ? photo.photo : null
-  const [imgOk, setImgOk] = useState(true)
+  const photo = photoFor(fact.id)
+  const [brokenId, setBrokenId] = useState('')
   const fun = FUN_FACTS[fact.id]
   const flag = flagUrl(fact.id)
   const funText = fun?.fact ?? fact.clue
@@ -40,17 +33,9 @@ export function PlaceReveal({
       className={`overflow-hidden rounded-3xl shadow-md ${tone === 'right' ? 'bg-[#e3f4ea]' : 'bg-[#fdebe5]'}`}
     >
       <div className="flex flex-col sm:flex-row">
-        {shown && imgOk && (
-          <figure className="relative h-40 w-full shrink-0 bg-ocean-900 sm:h-auto sm:w-56">
-            <img
-              src={shown.src}
-              alt={shown.caption}
-              onError={() => setImgOk(false)}
-              className="h-full w-full object-cover"
-            />
-            <figcaption className="absolute inset-x-0 bottom-0 bg-black/55 px-2 py-1 text-[11px] font-bold text-white">
-              {shown.caption}
-            </figcaption>
+        {photo && brokenId !== fact.id && (
+          <figure className="relative h-48 w-full shrink-0 sm:h-auto sm:min-h-52 sm:w-80">
+            <PhotoPanel key={fact.id} photo={photo} drift={false} onError={() => setBrokenId(fact.id)} />
           </figure>
         )}
         <div className="flex-1 p-4">

@@ -32,13 +32,20 @@ import {
   saveVoicePref,
   speak,
 } from '../lib/narrator'
-import { buildTour, sceneDuration, tourContextFor, type TourCameraName } from '../lib/tour'
+import { globeTargetFor, loadGlobe, type GlobeData } from '../lib/globe'
+import { loadPhoto, type PlacePhoto } from '../lib/placePhoto'
+import { PHOTO_SCENE_AT, buildTour, sceneDuration, tourContextFor, type TourCameraName } from '../lib/tour'
+import { Globe } from './Globe'
+import { PhotoPanel } from './PhotoPanel'
 
 type Props = {
   fact: GeoFact
   /** Called once, when the tour reaches its last scene */
   onFinished?: () => void
 }
+
+/** If the globe isn't ready this soon after the map, the tour starts on the flat map. */
+const GLOBE_WAIT_MS = 1500
 
 const LAND = '#efe3cc'
 const LAND_EDGE = '#a8926f'
@@ -219,13 +226,58 @@ export function PlaceTour({ fact, onFinished }: Props) {
 
   const geo = useMemo(() => (atlas ? buildGeo(atlas, fact) : null), [atlas, fact])
 
-  const scenes = useMemo(
+  // The globe: 'off' when it can't load, and then the tour opens on the flat map.
+  const [globe, setGlobe] = useState<GlobeData | 'off' | null>(null)
+  /** False while the globe is showing, or flying down */
+  const [landed, setLanded] = useState(false)
+  useEffect(() => {
+    let live = true
+    loadGlobe(kind === 'us')
+      .then((g) => live && setGlobe((was) => was ?? g))
+      .catch(() => live && setGlobe('off'))
+    return () => {
+      live = false
+    }
+  }, [kind])
+  useEffect(() => {
+    if (!geo || globe) return
+    const t = window.setTimeout(() => setGlobe((was) => was ?? 'off'), GLOBE_WAIT_MS)
+    return () => window.clearTimeout(t)
+  }, [geo, globe])
+  const globeTarget = useMemo(
     () =>
-      geo ? buildTour(fact, tourContextFor(geo.atlas, fact)) : buildTour(fact, { neighborNames: [], hasShape: true }),
-    [fact, geo],
+      geo && globe && globe !== 'off'
+        ? globeTargetFor(fact, geo.atlas, globe, geo.cameras.region)
+        : null,
+    [fact, geo, globe],
   )
 
   const [index, setIndex] = useState(0)
+  const indexRef = useRef(0)
+  useEffect(() => {
+    indexRef.current = index
+  }, [index])
+
+  // The photo joins the tour if it arrives before its turn. A late one waits for a replay.
+  const [photo, setPhoto] = useState<PlacePhoto | null>(null)
+  const latePhoto = useRef<PlacePhoto | null>(null)
+  useEffect(() => {
+    let live = true
+    void loadPhoto(fact.id).then((p) => {
+      if (!live || !p) return
+      if (indexRef.current < PHOTO_SCENE_AT) setPhoto(p)
+      else latePhoto.current = p
+    })
+    return () => {
+      live = false
+    }
+  }, [fact])
+
+  const scenes = useMemo(() => {
+    const ctx = geo ? tourContextFor(geo.atlas, fact) : { neighborNames: [], hasShape: true }
+    return buildTour(fact, { ...ctx, photoCaption: photo?.caption })
+  }, [fact, geo, photo])
+
   const [playing, setPlaying] = useState(true)
   const [elapsed, setElapsed] = useState(0)
   const [voiceOn, setVoiceOn] = useState(() => loadVoicePref() && canSpeak())
@@ -238,7 +290,9 @@ export function PlaceTour({ fact, onFinished }: Props) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const camRef = useRef<Camera>(FULL_CAMERA)
 
-  const ready = Boolean(geo)
+  const ready = Boolean(geo && globe)
+  /** The globe covers the flat map on the first scene, and dives during the second. */
+  const showGlobe = globeTarget !== null && !landed && index <= 1
   const scene = scenes[Math.min(index, scenes.length - 1)]
   const isLast = index >= scenes.length - 1
   const duration = sceneDuration(scene)
@@ -311,7 +365,8 @@ export function PlaceTour({ fact, onFinished }: Props) {
       Math.abs(from.x - to.x) < 0.5 &&
       Math.abs(from.y - to.y) < 0.5 &&
       Math.abs(from.w - to.w) < 0.5
-    if (same || reducedMotion) {
+    // Under the globe the flat map just gets into place, ready for the landing.
+    if (same || reducedMotion || showGlobe) {
       apply(to)
       setArrived(true)
       return
@@ -334,11 +389,20 @@ export function PlaceTour({ fact, onFinished }: Props) {
   }, [targetCam.x, targetCam.y, targetCam.w, targetCam.h, ready, reducedMotion])
 
   function goTo(i: number) {
-    setIndex(Math.min(Math.max(i, 0), scenes.length - 1))
+    const to = Math.min(Math.max(i, 0), scenes.length - 1)
+    // Back at the start the globe turns again; anywhere past the landing it is gone.
+    if (to === 0 && index > 0) setLanded(false)
+    if (to >= PHOTO_SCENE_AT) setLanded(true)
+    setIndex(to)
     setPlaying(true)
   }
 
   function replay() {
+    if (latePhoto.current) {
+      setPhoto(latePhoto.current)
+      latePhoto.current = null
+    }
+    setLanded(false)
     setIndex(0)
     setRunId((n) => n + 1)
     setPlaying(true)
@@ -409,7 +473,7 @@ export function PlaceTour({ fact, onFinished }: Props) {
   return (
     <div className="mx-auto select-none" style={{ maxWidth: 'max(20rem, 86.4vh)' }}>
       <div className="relative aspect-[16/10] w-full overflow-hidden rounded-3xl border border-ocean-900/15 bg-ocean-900 shadow-lg">
-        {!geo ? (
+        {!geo || !globe ? (
           <div className="flex h-full items-center justify-center text-sm font-bold text-sea-200">
             Unrolling the map…
           </div>
@@ -506,7 +570,7 @@ export function PlaceTour({ fact, onFinished }: Props) {
 
             {/* Labels, pins and the capital star (screen space, so they stay readable) */}
             <AnimatePresence>
-              {arrived && (
+              {arrived && !showGlobe && !scene.showPhoto && (
                 <motion.div
                   key={overlayKey}
                   className="pointer-events-none absolute inset-0"
@@ -653,6 +717,34 @@ export function PlaceTour({ fact, onFinished }: Props) {
                 </motion.div>
               )}
             </AnimatePresence>
+
+            {/* The photo */}
+            <AnimatePresence>
+              {scene.showPhoto && photo && (
+                <motion.div
+                  key={`photo-${overlayKey}`}
+                  className="absolute inset-0"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.5 }}
+                >
+                  <PhotoPanel photo={photo} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* The globe turns to the place, then dives into the flat map behind it */}
+            {showGlobe && globeTarget && globe && globe !== 'off' && (
+              <Globe
+                key={`globe-${runId}`}
+                data={globe}
+                target={globeTarget}
+                dive={index >= 1}
+                still={Boolean(reducedMotion)}
+                onLanded={() => setLanded(true)}
+              />
+            )}
 
             {/* Key fact cards */}
             <AnimatePresence>
