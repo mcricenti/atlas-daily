@@ -323,6 +323,8 @@ function TrackQuestionView({
     onAnswer(ok)
   }
 
+  // With a map on screen the photo takes its place, so it's never below the fold.
+  const photoOnMap = Boolean(feedback && photo && q.visual?.type === 'world')
   const right = feedback === 'correct' || feedback === 'close'
   const answerText = q.flagChoices ? (getFact(q.answer)?.name ?? q.answer) : q.answer
   const speakable = canSpeak()
@@ -346,7 +348,16 @@ function TrackQuestionView({
         )}
       </div>
 
-      {q.visual && <TrackVisual visual={q.visual} />}
+      {q.visual && (
+        <div className="relative">
+          <TrackVisual visual={q.visual} />
+          {photoOnMap && photo && (
+            <div className="animate-pop absolute inset-x-0 bottom-0 top-5 overflow-hidden rounded-3xl">
+              <PhotoPanel photo={photo} drift={false} />
+            </div>
+          )}
+        </div>
+      )}
 
       {q.choices && q.flagChoices && (
         <div className={`mt-6 grid gap-3 ${q.choices.length > 4 ? 'grid-cols-3' : 'grid-cols-2'}`}>
@@ -463,7 +474,7 @@ function TrackQuestionView({
               {feedback === 'close' ? `Close enough! It’s spelled ${q.answer}.` : cheer}
             </p>
             {q.explain && <p className="mt-1 font-semibold text-ocean-800">{q.explain}</p>}
-            {photo && <AnswerPhoto photo={photo} />}
+            {photo && !photoOnMap && <AnswerPhoto photo={photo} />}
           </div>
         )}
         {feedback === 'wrong' && (
@@ -482,7 +493,7 @@ function TrackQuestionView({
               )}
             </div>
             {q.explain && <p className="mt-1 font-semibold text-ocean-800">{q.explain}</p>}
-            {photo && <AnswerPhoto photo={photo} />}
+            {photo && !photoOnMap && <AnswerPhoto photo={photo} />}
             <button
               type="button"
               onClick={onNext}

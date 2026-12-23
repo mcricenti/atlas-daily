@@ -20,7 +20,7 @@ export type PhotoRow = [
 ]
 
 export const PLACE_PHOTOS: Record<string, PhotoRow> = {
-  'us-me': ['Portland_Head_Light_-_Cape_Elizabeth_-_Maine_-_USA.jpg', '41', 8155, 5436, 'Chuck Homler', 'CC BY-SA 4.0', 'This lighthouse, Portland Head Light, warns ships away from Maine’s rocky coast.'],
+  'us-me': ['Portland_Head_Light_-_Cape_Elizabeth_-_Maine_-_USA.jpg', '41', 8155, 5436, 'Chuck Homler d/b/a Focus On Wildlife', 'CC BY-SA 4.0', 'This lighthouse, Portland Head Light, warns ships away from Maine’s rocky coast.'],
   'us-nh': ['White_Mountains_12_30_09_81.jpg', '2e', 3872, 2592, 'Harvey Barrison', 'CC BY-SA 2.0', 'Snow covers the White Mountains in winter.'],
   'us-vt': ['Stowe_VT_1-30-2026a.jpg', 'da', 8192, 4608, 'Ascended Dreamer', 'CC BY-SA 4.0', 'People come to Stowe, Vermont, for its snowy mountains and forests.'],
   'us-ma': ['Fenway_Park_from_the_right_field_stands.jpg', '2f', 3264, 2448, 'Saalves', 'CC BY-SA 4.0', 'This is Fenway Park in Boston, the oldest ballpark in Major League Baseball.'],

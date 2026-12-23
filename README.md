@@ -122,7 +122,7 @@ Inspired by strong patterns from apps like Yonder, US States Trainer, Geo Touch,
   - **Expert map** — Find it! with no island dots, no hints and one try; unlocks per map at 90% in Find it!.
   - **Duel** — two players pass the tablet on the same places: a right tap is 3 points, the closer miss 1.
   - **Grown-up, beat that!** — after a round, a parent replays the same places and the scores are compared.
-  - After every answer: the flag, a fun fact and (when online) a Wikipedia photo of the capital or place.
+  - After every answer: the flag, a fun fact and (when online) a photo of the place.
   - **Sticker book** — a sticker for each place answered right on the first try 3 times in any game
     (separate from the My Atlas passport, which follows daily-lesson strength).
   - Every daily lesson ends with a 3-question **Map bonus** (Find it! on places from that lesson; skippable).
@@ -226,14 +226,15 @@ saving with two tablets on a real SQLite database, the weekly report, recorded-v
 
 ### Place tours
 
-Every new place is introduced with a 30–45 second animated tour that plays like a short video:
+Every new place is introduced with a short animated tour (under a minute) that plays like a video:
 
-1. **Find it** — the place glows on the whole U.S. or world map
-2. **Fly in** — the camera zooms to the region while the clue is read
-3. **Neighbors** — bordering states/countries light up one by one (worked out from the map data)
-4. **Capital** — a star drops onto the capital
-5. **Key facts** — nickname, population and a fun fact
-6. **Say it** — recap to repeat out loud
+1. **Find it** — a globe turns until the place faces you, and marks it
+2. **Fly in** — it dives down into the flat map of the region while the clue is read
+3. **See it** — a real photo of the place, when one has loaded
+4. **Neighbors** — bordering states/countries light up one by one (worked out from the map data)
+5. **Capital** — a star drops onto the capital
+6. **Key facts** — nickname, population and a fun fact
+7. **Say it** — recap to repeat out loud
 
 Rivers, the Great Wall and the Great Barrier Reef draw themselves along their course. Narration uses the
 device's built-in voice (Web Speech API) and can be muted; captions always show. Tours can be paused,
@@ -243,8 +244,19 @@ Tour content lives in:
 
 - `src/data/funFacts.ts` — nickname and fun fact per place
 - `src/data/geo/worldCoords.ts` — real coordinates, camera frames and river courses
+- `src/data/placePhotos.ts` — one photo per place and landmark, with author, license and caption
 - `src/lib/tour.ts` — the scene script and captions
+- `src/lib/globe.ts`, `src/components/Globe.tsx` — the globe, drawn on a canvas only while it moves
+- `public/geo/countries-110m.json` — the lighter world map the globe uses
 - `public/geo/countries-50m.json` — world map (Natural Earth 1:50m via `world-atlas`, simplified)
+
+### Photos
+
+Photos come from Wikimedia Commons and are fixed in `src/data/placePhotos.ts`: each one was looked at before it
+went in, because a live search can return a logo, a map or something unsuitable. They load from Wikimedia, the
+service worker keeps the ones already seen, and every lesson works without them. A photo only shows while
+teaching or after an answer. Credits are on the photo and in Grown-ups → Photo credits. To swap one, copy the
+new file's name, size, author and license from its Commons page; `npm test` checks the address.
 
 Progress stays on the device (localStorage). Multiple explorers (siblings) are supported.
 

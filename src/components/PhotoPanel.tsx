@@ -24,7 +24,7 @@ export function PhotoPanel({
           alt=""
           aria-hidden
           crossOrigin="anonymous"
-          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-xl"
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-80 blur-xl"
         />
       )}
       <motion.img
