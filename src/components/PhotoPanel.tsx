@@ -46,7 +46,7 @@ export function PhotoPanel({
 /** Who took it and under which license. Links are in the grown-ups area only. */
 export function PhotoCredit({ photo }: { photo: PlacePhoto }) {
   return (
-    <span className="absolute bottom-0 right-0 max-w-[80%] truncate rounded-tl-lg bg-black/50 px-2 py-0.5 text-[10px] font-semibold text-white/90">
+    <span className="absolute bottom-0 right-0 max-w-full rounded-tl-lg bg-black/50 px-2 py-0.5 text-right text-[10px] leading-tight font-semibold text-white/90">
       Photo: {photo.author}, {photo.license}
     </span>
   )

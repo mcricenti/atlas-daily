@@ -494,7 +494,7 @@ function Postcards({ facts }: { facts: GeoFact[] }) {
   return (
     <div className="mt-6">
       <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-ocean-700">Postcards from today</p>
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      <div className={`mt-3 grid gap-3 ${ready.length === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`}>
         {ready.map((f) => (
           <figure key={f.id} className="overflow-hidden rounded-2xl bg-white shadow-md">
             <div className="relative aspect-[4/3]">
