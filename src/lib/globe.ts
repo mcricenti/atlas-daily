@@ -40,6 +40,8 @@ export type GlobeTarget = {
   lineColor?: string
   states: boolean
   label: string
+  /** The place is colored in on the globe, so it can be ringed instead of dotted */
+  lit: boolean
 }
 
 const BASE = import.meta.env?.BASE_URL ?? '/'
@@ -165,6 +167,7 @@ export function globeTargetFor(fact: GeoFact, atlas: Atlas, data: GlobeData, reg
     lineColor: fact.id === 'lm-great-wall' ? '#b0703a' : fact.kind === 'landmark' ? '#ff8fb1' : '#4fb4f5',
     states: us,
     label: fact.name,
+    lit: shapes.length === 1,
   }
 }
 
@@ -181,6 +184,7 @@ export function spotTargetFor(
     ...(spot.inside ? shapesFor(spot.inside, data) : { shapes: [] }),
     states: spot.inside ? isUsFact(spot.inside) : false,
     label: spot.label,
+    lit: false,
   }
 }
 

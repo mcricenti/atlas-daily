@@ -138,13 +138,12 @@ export function Globe({
     <div ref={boxRef} className="absolute inset-0" role="img" aria-label={`A globe turning to ${target.label}`}>
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
       {arrived && !dive && (
-        <GlobePin tilt={tilt} label={target.label} lit={target.shapes.length === 1} />
+        <GlobePin tilt={tilt} label={target.label} lit={target.lit} />
       )}
     </div>
   )
 }
 
-/** `lit`: the place itself is colored in, so ring it instead of covering it with a dot. */
 function GlobePin({ tilt, label, lit }: { tilt: number; label: string; lit: boolean }) {
   const [, midY] = globeMiddle(100, 100)
   const top = midY - Math.sin(tilt) * 41
