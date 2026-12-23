@@ -138,20 +138,25 @@ export function Globe({
     <div ref={boxRef} className="absolute inset-0" role="img" aria-label={`A globe turning to ${target.label}`}>
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
       {arrived && !dive && (
-        <GlobePin tilt={tilt} label={target.label} />
+        <GlobePin tilt={tilt} label={target.label} lit={target.shapes.length === 1} />
       )}
     </div>
   )
 }
 
-function GlobePin({ tilt, label }: { tilt: number; label: string }) {
+/** `lit`: the place itself is colored in, so ring it instead of covering it with a dot. */
+function GlobePin({ tilt, label, lit }: { tilt: number; label: string; lit: boolean }) {
   const [, midY] = globeMiddle(100, 100)
   const top = midY - Math.sin(tilt) * 41
   return (
     <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top: `${top}%` }}>
       <span className="tour-ping absolute -inset-6 rounded-full border-4 border-amber" />
       <span className="tour-ping absolute -inset-6 rounded-full border-4 border-amber [animation-delay:0.7s]" />
-      <span className="relative block h-5 w-5 rounded-full border-[3px] border-white bg-coral shadow-lg" />
+      <span
+        className={`relative block rounded-full ${
+          lit ? 'h-9 w-9 border-[3px] border-amber' : 'h-5 w-5 border-[3px] border-white bg-coral shadow-lg'
+        }`}
+      />
       <span className="absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-3 py-1 text-sm font-extrabold text-ocean-950 shadow-lg sm:text-base">
         {label}
       </span>
