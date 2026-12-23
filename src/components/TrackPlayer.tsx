@@ -349,7 +349,7 @@ function TrackQuestionView({
       </div>
 
       {q.visual && (
-        <div className="relative">
+        <div className="relative flow-root">
           <TrackVisual visual={q.visual} />
           {photoOnMap && photo && (
             <div className="animate-pop absolute inset-x-0 bottom-0 top-5 overflow-hidden rounded-3xl">
