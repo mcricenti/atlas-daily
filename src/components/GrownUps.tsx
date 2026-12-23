@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { recordedClipKeys } from '../lib/narrator'
 import { CloudSaving } from './CloudSaving'
+import { PhotoCredits } from './PhotoCredits'
 import { WeeklyReportCard } from './WeeklyReportCard'
 import { FACTS, factsForUnit, getUnit, homeStateChoices, isStarterUnit, trailUnits } from '../data/curriculum'
 import { ISO2 } from '../data/flags'
@@ -143,6 +144,9 @@ export function GrownUps({ explorers, onBack, onPracticeTricky }: Props) {
       <ChangePin onReset={() => setParentGate({})} />
       <OfflinePack />
       <InstallHelp />
+      <Card title="Photo credits">
+        <PhotoCredits />
+      </Card>
     </div>
   )
 }
@@ -819,6 +823,7 @@ function OfflinePack() {
         `${BASE}`,
         `${BASE}geo/states-10m.json`,
         `${BASE}geo/countries-50m.json`,
+        `${BASE}geo/countries-110m.json`,
         `${BASE}voice/manifest.json`,
       ])
       for (const code of Object.values(ISO2)) {

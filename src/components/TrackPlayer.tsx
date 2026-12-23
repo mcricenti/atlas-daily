@@ -14,7 +14,10 @@ import { playCorrect, playFanfare, playWrong } from '../lib/sfx'
 import { answerCard, type Grade } from '../lib/srs'
 import { ensureCard, logAnswer, readAloudOn, type Explorer } from '../lib/storage'
 import { buildTrackSession, trackRetry, type TrackStep } from '../lib/tracks'
+import { loadPhoto, type PlacePhoto } from '../lib/placePhoto'
 import { Confetti } from './Confetti'
+import { LandmarkStage } from './LandmarkStage'
+import { PhotoPanel } from './PhotoPanel'
 import { HearButton, Mark, Tap } from './QuestionView'
 import { TrackVisual } from './TrackVisual'
 
@@ -238,7 +241,11 @@ function TeachCard({
           </button>
         )}
       </div>
-      {teach.visual && <TrackVisual visual={teach.visual} />}
+      {teach.visual?.type === 'world' && step.item.track === 'landmarks' ? (
+        <LandmarkStage id={step.item.id} title={step.item.title} visual={teach.visual} />
+      ) : (
+        teach.visual && <TrackVisual visual={teach.visual} />
+      )}
       <div className="mt-5 space-y-2">
         {teach.lines.map((line) => (
           <p key={line} className="text-lg font-semibold leading-snug text-ocean-900">
@@ -280,6 +287,15 @@ function TrackQuestionView({
   const [feedback, setFeedback] = useState<Feedback>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const [typed, setTyped] = useState('')
+  // Landmarks have a photo. It only shows after the answer, so it can't give it away.
+  const [photo, setPhoto] = useState<PlacePhoto | null>(null)
+  useEffect(() => {
+    let live = true
+    void loadPhoto(step.item.id).then((p) => live && setPhoto(p))
+    return () => {
+      live = false
+    }
+  }, [step.item.id])
   const nextRef = useRef(onNext)
   useEffect(() => {
     nextRef.current = onNext
@@ -295,9 +311,9 @@ function TrackQuestionView({
 
   useEffect(() => {
     if (feedback !== 'correct' && feedback !== 'close') return
-    const t = window.setTimeout(() => nextRef.current(), q.explain || feedback === 'close' ? 2600 : 1300)
+    const t = window.setTimeout(() => nextRef.current(), q.explain || photo || feedback === 'close' ? 2600 : 1300)
     return () => window.clearTimeout(t)
-  }, [feedback, q.explain])
+  }, [feedback, q.explain, photo])
 
   function answer(ok: boolean, close = false) {
     if (feedback) return
@@ -447,6 +463,7 @@ function TrackQuestionView({
               {feedback === 'close' ? `Close enough! It’s spelled ${q.answer}.` : cheer}
             </p>
             {q.explain && <p className="mt-1 font-semibold text-ocean-800">{q.explain}</p>}
+            {photo && <AnswerPhoto photo={photo} />}
           </div>
         )}
         {feedback === 'wrong' && (
@@ -465,6 +482,7 @@ function TrackQuestionView({
               )}
             </div>
             {q.explain && <p className="mt-1 font-semibold text-ocean-800">{q.explain}</p>}
+            {photo && <AnswerPhoto photo={photo} />}
             <button
               type="button"
               onClick={onNext}
@@ -476,6 +494,14 @@ function TrackQuestionView({
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+function AnswerPhoto({ photo }: { photo: PlacePhoto }) {
+  return (
+    <div className="relative mx-auto mt-3 aspect-[16/10] w-full max-w-sm overflow-hidden rounded-2xl shadow-md">
+      <PhotoPanel photo={photo} drift={false} />
     </div>
   )
 }

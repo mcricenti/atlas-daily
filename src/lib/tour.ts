@@ -9,7 +9,7 @@ export type TourCameraName = 'wide' | 'region' | 'close'
 export type TourCard = { icon: string; label: string; text: string; image?: string }
 
 export type TourScene = {
-  id: 'find' | 'fly' | 'neighbors' | 'capital' | 'trick' | 'facts' | 'recap'
+  id: 'find' | 'fly' | 'photo' | 'neighbors' | 'capital' | 'trick' | 'facts' | 'recap'
   /** Short chapter name shown on the progress strip */
   title: string
   /** Caption shown under the map */
@@ -21,6 +21,8 @@ export type TourScene = {
   showLabel?: boolean
   showNeighbors?: boolean
   showCapital?: boolean
+  /** Fill the frame with the place's photo */
+  showPhoto?: boolean
   cards?: TourCard[]
   recap?: { headline: string; sub?: string; prompt: string }
 }
@@ -110,6 +112,8 @@ export type TourContext = {
   neighborNames: string[]
   /** True when the place has its own outline on the map */
   hasShape: boolean
+  /** What the photo shows, once it has loaded; without it the tour has no photo part */
+  photoCaption?: string
 }
 
 /** What the tour needs to know from the map. Shared with the voice-recording script. */
@@ -123,6 +127,13 @@ export function tourContextFor(atlas: Atlas, fact: GeoFact): TourContext {
 /** Every line the narrator says on this place's tour, in order. */
 export function narrationLines(fact: GeoFact, ctx: TourContext): string[] {
   return buildTour(fact, ctx).map((s) => s.say ?? s.caption)
+}
+
+/** The photo comes right after landing. Until then it can still join the tour. */
+export const PHOTO_SCENE_AT = 2
+
+function photoScene(caption: string): TourScene {
+  return { id: 'photo', title: 'See it', caption, camera: 'region', showPhoto: true }
 }
 
 export function buildTour(fact: GeoFact, ctx: TourContext): TourScene[] {
@@ -147,7 +158,7 @@ export function buildTour(fact: GeoFact, ctx: TourContext): TourScene[] {
     scenes.push({
       id: 'find',
       title: 'Find it',
-      caption: `Meet ${theName}! ${where} Can you spot it glowing on the map?`,
+      caption: `Meet ${theName}! ${where} Can you spot it glowing?`,
       camera: 'wide',
       showBeacon: true,
     })
@@ -159,6 +170,7 @@ export function buildTour(fact: GeoFact, ctx: TourContext): TourScene[] {
       camera: 'region',
       showLabel: true,
     })
+    if (ctx.photoCaption) scenes.push(photoScene(ctx.photoCaption))
 
     const n = ctx.neighborNames
     const kindWord = isState ? 'state' : 'country'
@@ -258,7 +270,7 @@ export function buildTour(fact: GeoFact, ctx: TourContext): TourScene[] {
 
   // Continents, oceans, rivers, mountains and landmarks
   const intro: Record<string, string> = {
-    continent: `This is ${name}. It is one of the seven continents. Watch it light up on the map.`,
+    continent: `This is ${name}. It is one of the seven continents. Watch it light up.`,
     ocean: `This is ${theName}. It is one of the five oceans. Look for the glowing spot.`,
     river: `Let’s find ${theName}. It is in ${fact.region}.`,
     mountain: `Let’s find ${theName}. It is a mountain in ${fact.region}.`,
@@ -278,6 +290,7 @@ export function buildTour(fact: GeoFact, ctx: TourContext): TourScene[] {
     camera: 'region',
     showLabel: true,
   })
+  if (ctx.photoCaption) scenes.push(photoScene(ctx.photoCaption))
 
   const cards: TourCard[] = [
     { icon: '📍', label: 'Where', text: fact.region === 'World' ? fact.clue : fact.region },

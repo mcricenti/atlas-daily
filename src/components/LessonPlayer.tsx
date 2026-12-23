@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { getUnit, type GeoFact } from '../data/curriculum'
+import { isUsFact } from '../lib/geoData'
 import { applyGameResults, shuffle, type Deck } from '../lib/mapGames'
 import { QuizRound } from './games/QuizRound'
 import {
@@ -24,9 +25,12 @@ import {
   type QuestionKind,
 } from '../lib/session'
 import { stopSpeech } from '../lib/narrator'
+import { loadGlobe } from '../lib/globe'
+import { loadPhoto, photoFor, preloadPhotos } from '../lib/placePhoto'
 import { playFanfare } from '../lib/sfx'
 import { answerCard, type Grade } from '../lib/srs'
 import { Confetti } from './Confetti'
+import { PhotoPanel } from './PhotoPanel'
 import { PlaceTour } from './PlaceTour'
 import { QuestionView } from './QuestionView'
 import { TrophyIcon } from './Trophy'
@@ -99,6 +103,15 @@ export function LessonPlayer({
   useEffect(() => {
     stepStartRef.current = Date.now()
   }, [index])
+
+  // Get the globe and the photos for today's new places while the first questions are up.
+  useEffect(() => {
+    const fresh = steps.filter((s) => s.kind === 'teach').map((s) => s.fact)
+    if (fresh.length) loadGlobe(isUsFact(fresh[0])).catch(() => undefined)
+    void preloadPhotos(fresh.map((f) => f.id))
+    // Only for the lesson as it starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     return () => stopSpeech()
@@ -311,6 +324,7 @@ export function LessonPlayer({
             <Stat label="Old favorites" value={String(earlier)} />
           )}
         </div>
+        {!boss && <Postcards facts={[...steps].sort((a, b) => Number(b.kind === 'teach') - Number(a.kind === 'teach')).map((s) => s.fact)} />}
         {needsPlacement && onStartPlacement ? (
           <>
             <p className="mt-6 text-sm font-semibold text-ocean-800">
@@ -449,6 +463,47 @@ export function LessonPlayer({
           )}
         </motion.div>
       </AnimatePresence>
+    </div>
+  )
+}
+
+const POSTCARDS = 4
+
+/** Photos of a few places from this lesson, for the end screen. */
+function Postcards({ facts }: { facts: GeoFact[] }) {
+  const [ready, setReady] = useState<GeoFact[]>([])
+  useEffect(() => {
+    let live = true
+    const places = [...new Map(facts.map((f) => [f.id, f])).values()]
+    void (async () => {
+      // New places come first: their photos are already on the tablet.
+      const found: GeoFact[] = []
+      for (const f of places) {
+        if (found.length >= POSTCARDS || !live) break
+        if (await loadPhoto(f.id)) found.push(f)
+        if (live) setReady([...found])
+      }
+    })()
+    return () => {
+      live = false
+    }
+    // The end screen shows one finished lesson; its places don't change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  if (!ready.length) return null
+  return (
+    <div className="mt-6">
+      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-ocean-700">Postcards from today</p>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {ready.map((f) => (
+          <figure key={f.id} className="overflow-hidden rounded-2xl bg-white shadow-md">
+            <div className="relative aspect-[4/3]">
+              <PhotoPanel photo={photoFor(f.id)!} drift={false} />
+            </div>
+            <figcaption className="px-2 py-1.5 text-sm font-extrabold text-ocean-950">{f.name}</figcaption>
+          </figure>
+        ))}
+      </div>
     </div>
   )
 }

@@ -6,6 +6,13 @@ import { loadRecordedVoice } from './lib/narrator'
 
 void loadRecordedVoice()
 
+// Older versions kept Wikipedia lookups here; photos are now chosen by hand.
+try {
+  localStorage.removeItem('atlas-photos-v1')
+} catch {
+  /* storage blocked: nothing to tidy */
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

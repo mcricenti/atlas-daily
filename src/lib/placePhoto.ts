@@ -1,92 +1,75 @@
 /**
- * Photos for the after-answer reveal, from Wikipedia's page summaries.
- * States and countries show their capital city (usually a skyline photo);
- * rivers, mountains and landmarks show the place itself.
- * Works only when online; the reveal shows the fun fact either way.
+ * Real photos of the places, from Wikimedia Commons. Which photo belongs to
+ * which place is fixed in `src/data/placePhotos.ts`, so children only ever see
+ * pictures that someone has looked at. The pictures themselves come from
+ * Wikimedia when the tablet is online, and the service worker keeps the ones
+ * already seen. Everything still works without them.
  */
-import type { GeoFact } from '../data/curriculum'
+import { PLACE_PHOTOS } from '../data/placePhotos'
 
-export type PlacePhoto = { src: string; caption: string; page: string }
+export type PlacePhoto = {
+  src: string
+  /** One short sentence about what the picture shows */
+  caption: string
+  author: string
+  license: string
+  /** The photo's own page, with its full license */
+  page: string
+  /** Taller than the frame, so it is shown whole instead of cropped */
+  tall: boolean
+}
 
-const CACHE_KEY = 'atlas-photos-v1'
-const memory = new Map<string, PlacePhoto | null>()
+/** Wikimedia only makes thumbnails in set widths; these are two of them. */
+const WIDE_PX = 960
+const TALL_PX = 500
 
-function loadCache(): Record<string, PlacePhoto | null> {
-  try {
-    return JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}')
-  } catch {
-    return {}
+const HOST = 'wikimedia.org/wikipedia/commons'
+
+export function photoFor(id: string): PlacePhoto | null {
+  const row = PLACE_PHOTOS[id]
+  if (!row) return null
+  const [file, hash, width, height, author, license, caption] = row
+  const tall = width / height < 1.2
+  const px = tall ? TALL_PX : WIDE_PX
+  const name = encodeURIComponent(file)
+  const folder = `${hash[0]}/${hash}/${name}`
+  return {
+    src:
+      width > px
+        ? `https://thumb.${HOST}/thumb/${folder}/${px}px-${name}`
+        : `https://upload.${HOST}/${folder}`,
+    caption,
+    author,
+    license,
+    page: `https://commons.wikimedia.org/wiki/File:${name}`,
+    tall,
   }
 }
 
-function saveCache(id: string, photo: PlacePhoto | null) {
-  try {
-    const all = loadCache()
-    all[id] = photo
-    localStorage.setItem(CACHE_KEY, JSON.stringify(all))
-  } catch {
-    // Storage full or blocked: keep the in-memory copy only.
-  }
-}
+const loading = new Map<string, Promise<PlacePhoto | null>>()
 
-function candidates(fact: GeoFact): { title: string; caption: string }[] {
-  const list: { title: string; caption: string }[] = []
-  if (fact.capital && (fact.kind === 'state' || fact.kind === 'country')) {
-    const caption = `${fact.capital}, the capital of ${fact.name}`
-    list.push({ title: `${fact.capital}, ${fact.name}`, caption })
-    list.push({ title: fact.capital, caption })
-  }
-  if (fact.kind !== 'state' && fact.kind !== 'country') {
-    list.push({ title: fact.name, caption: fact.name })
-  }
-  return list
-}
-
-type Summary = {
-  type?: string
-  title?: string
-  thumbnail?: { source: string; width: number; height: number }
-  content_urls?: { desktop?: { page?: string } }
-}
-
-async function summary(title: string): Promise<Summary | null> {
-  const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`
-  try {
-    const res = await fetch(url, { headers: { Accept: 'application/json' } })
-    if (!res.ok) return null
-    return (await res.json()) as Summary
-  } catch {
-    return null
-  }
-}
-
-/** Looks like a flag, seal or map rather than a photo. */
-function looksLikeArtwork(src: string) {
-  return /flag|seal|coat_of_arms|emblem|locator|location_map|_map|\.svg/i.test(src)
-}
-
-export async function photoFor(fact: GeoFact): Promise<PlacePhoto | null> {
-  if (memory.has(fact.id)) return memory.get(fact.id) ?? null
-  const cached = loadCache()
-  if (fact.id in cached) {
-    memory.set(fact.id, cached[fact.id])
-    return cached[fact.id]
-  }
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null
-
-  let found: PlacePhoto | null = null
-  for (const c of candidates(fact)) {
-    const s = await summary(c.title)
-    if (!s || s.type === 'disambiguation' || !s.thumbnail) continue
-    if (looksLikeArtwork(s.thumbnail.source)) continue
-    found = {
-      src: s.thumbnail.source,
-      caption: c.caption,
-      page: s.content_urls?.desktop?.page ?? '',
+/** Downloads a place's photo. Gives null when there is none or it can't load. */
+export function loadPhoto(id: string): Promise<PlacePhoto | null> {
+  const started = loading.get(id)
+  if (started) return started
+  const photo = photoFor(id)
+  if (!photo || typeof Image === 'undefined') return Promise.resolve(null)
+  const p = new Promise<PlacePhoto | null>((resolve) => {
+    const img = new Image()
+    // Lets the service worker keep a real copy for offline use.
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(photo)
+    img.onerror = () => {
+      loading.delete(id) // try again next time
+      resolve(null)
     }
-    break
-  }
-  memory.set(fact.id, found)
-  if (found) saveCache(fact.id, found)
-  return found
+    img.src = photo.src
+  })
+  loading.set(id, p)
+  return p
+}
+
+/** Starts downloading photos a lesson is about to need, one after another. */
+export async function preloadPhotos(ids: string[]) {
+  for (const id of ids) await loadPhoto(id)
 }
