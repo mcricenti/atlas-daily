@@ -217,11 +217,11 @@ export function SpinSim({ spec, explorer, onWin, still }: SimProps & Spec<'spin'
   const look = PART[part]
   const hour = wrap180(place[0] - sunLon)
   const high = sunHeight(place[0], place[1], sunLon, sunLat)
-  const sunX = 100 - Math.sin((hour * Math.PI) / 180) * 78
+  const sunX = 200 - Math.sin((hour * Math.PI) / 180) * 165
   const sunY = 92 - high * 0.95
   return (
     <div>
-      <div className="grid gap-2 sm:grid-cols-[1.7fr_1fr]">
+      <div className="grid gap-2">
         <div ref={boxRef} className="relative h-64 overflow-hidden rounded-2xl sm:h-72">
           <canvas
             ref={canvas}
@@ -232,25 +232,25 @@ export function SpinSim({ spec, explorer, onWin, still }: SimProps & Spec<'spin'
             style={NO_SCROLL}
           />
         </div>
-        <Stage className="h-32 sm:h-72">
-          <svg viewBox="0 0 200 130" preserveAspectRatio="xMidYMid slice" className="h-full w-full" role="img" aria-label={`The sky at the red dot: ${look.word}`}>
+        <Stage>
+          <svg viewBox="0 0 400 130" className="w-full" role="img" aria-label={`The sky at the red dot: ${look.word}`}>
             <defs>
               <linearGradient id="sim-sky" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stopColor={look.sky[0]} />
                 <stop offset="1" stopColor={look.sky[1]} />
               </linearGradient>
             </defs>
-            <rect width="200" height="130" fill="url(#sim-sky)" />
+            <rect width="400" height="130" fill="url(#sim-sky)" />
             {part === 'night' &&
-              [[24, 18], [60, 34], [96, 14], [130, 40], [168, 22], [150, 62], [44, 60]].map(([x, y]) => (
+              [[34, 18], [90, 40], [146, 14], [230, 40], [288, 22], [340, 52], [374, 16]].map(([x, y]) => (
                 <circle key={x} cx={x} cy={y} r="1.6" fill="#fff" />
               ))}
-            <SunPic x={sunX} y={sunY} r={13} />
-            <rect y="94" width="200" height="40" fill={arctic ? '#eef5fa' : part === 'night' ? '#21513f' : LAND} />
-            <Pic x={78} y={90} size={30}>{arctic ? '🏔️' : '🏡'}</Pic>
-            <Pic x={118} y={98} size={22}>{arctic && part !== 'night' ? '🐻‍❄️' : look.icon}</Pic>
-            <Txt x={52} y={124} size={11}>West</Txt>
-            <Txt x={148} y={124} size={11}>East</Txt>
+            <SunPic x={sunX} y={sunY} r={15} />
+            <rect y="94" width="400" height="40" fill={arctic ? '#eef5fa' : part === 'night' ? '#21513f' : LAND} />
+            <Pic x={176} y={88} size={34}>{arctic ? '🏔️' : '🏡'}</Pic>
+            <Pic x={224} y={98} size={26}>{arctic && part !== 'night' ? '🐻‍❄️' : look.icon}</Pic>
+            <Txt x={34} y={120} size={14}>West</Txt>
+            <Txt x={366} y={120} size={14}>East</Txt>
           </svg>
         </Stage>
       </div>
@@ -290,14 +290,14 @@ function SeasonCard({ title, season, south }: { title: string; season: Season; s
   const snowy = season === 'Winter' && !south
   return (
     <div className="flex-1 overflow-hidden rounded-2xl text-center" style={{ background: look.sky }}>
-      <svg viewBox="0 0 150 84" className="w-full" role="img" aria-label={`${title}: ${season}`}>
+      <svg viewBox="0 0 150 84" className="block w-full" role="img" aria-label={`${title}: ${season}`}>
         <rect y="62" width="150" height="24" fill={snowy ? '#fff' : season === 'Winter' ? '#b9c49a' : look.ground} />
         <path d="M45 66 V34 M45 48 L30 32 M45 44 L60 28" stroke="#6b4a2b" strokeWidth="5" strokeLinecap="round" fill="none" />
         {look.tree && [[45, 22, 17], [29, 30, 12], [61, 29, 12]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill={look.tree} />)}
         {snowy && <Pic x={64} y={14} size={14}>❄️</Pic>}
         <Pic x={108} y={52} size={34}>{bits}</Pic>
       </svg>
-      <p className="px-2 pb-2 text-base font-extrabold leading-tight text-ocean-950">
+      <p className="bg-sand-100 px-2 py-1.5 text-base font-extrabold leading-tight text-ocean-950">
         {title}: {season}
       </p>
     </div>

@@ -107,7 +107,8 @@ export function useDrag<T extends SVGSVGElement | HTMLCanvasElement>(
 export const NO_SCROLL = { touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none' } as const
 
 export function Stage({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`relative overflow-hidden rounded-2xl bg-[#eaf4f4] ${className}`}>{children}</div>
+  const back = className.includes('bg-') ? '' : 'bg-[#eaf4f4]'
+  return <div className={`relative overflow-hidden rounded-2xl ${back} ${className}`}>{children}</div>
 }
 
 /** A fat slider with a picture at each end, easy for small fingers. */

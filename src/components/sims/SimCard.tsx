@@ -82,7 +82,7 @@ export function SimCard({
   return (
     <Guard fallback={fallback}>
       <section className="mt-5 rounded-3xl border-4 border-sea-200 bg-white p-3 sm:p-4" aria-label="Try it yourself">
-        <div className={`mb-3 flex items-start gap-3 rounded-2xl px-3 py-2.5 ${won ? 'bg-sea-200/70' : 'bg-amber/20'}`} aria-live="polite">
+        <div className={`mb-3 flex min-h-[4.6rem] items-center gap-3 rounded-2xl px-3 py-2.5 ${won ? 'bg-sea-200/70' : 'bg-amber/20'}`} aria-live="polite">
           <span className={`text-3xl leading-none ${won ? 'animate-pop' : ''}`} aria-hidden>{won ? '⭐' : '👆'}</span>
           <p className="flex-1 text-lg font-extrabold leading-snug text-ocean-950">{won ? use.done : use.goal}</p>
           {canSpeak() && (
