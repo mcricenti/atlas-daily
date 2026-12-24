@@ -24,6 +24,8 @@ import {
   type LessonStep,
   type QuestionKind,
 } from '../lib/session'
+import { answerFirstMode, type HowAnswered } from '../lib/answerFirst'
+import { noteAsked } from '../lib/fresh'
 import { stopSpeech } from '../lib/narrator'
 import { loadGlobe } from '../lib/globe'
 import { loadPhoto, photoFor, preloadPhotos } from '../lib/placePhoto'
@@ -167,7 +169,7 @@ export function LessonPlayer({
     finish(next, correct, total)
   }
 
-  function onAnswer(correct: boolean) {
+  function onAnswer(correct: boolean, how: HowAnswered) {
     const next = cloneExplorer(working)
     // Drills can show places that haven't had their tour yet; those answers are
     // only logged, so a drill never counts as learning a new place.
@@ -178,10 +180,11 @@ export function LessonPlayer({
       const elapsed = stepStartRef.current ? Date.now() - stepStartRef.current : 99999
       const fastEasy =
         correct && !step.retry && !boss && tierFor(card) >= 2 && elapsed < 5000
-      const grade: Grade = !correct ? 0 : step.retry ? 1 : fastEasy ? 3 : 2
+      // Picked from the choices after "I'm not sure": right, but not remembered yet.
+      const grade: Grade = !correct ? 0 : step.retry || how === 'unsure' ? 1 : fastEasy ? 3 : 2
       // Only a due place's first answer of the day moves its schedule; extra
       // practice is logged but can't farm "Mastered". Misses always count.
-      next.cards[step.fact.id] = answerCard({ ...card }, grade)
+      next.cards[step.fact.id] = noteAsked(answerCard({ ...card }, grade), step.kind)
     }
     next.totalAnswered += 1
     if (correct) next.totalCorrect += 1
@@ -459,6 +462,7 @@ export function LessonPlayer({
               cheerIndex={index}
               readAloud={readAloud}
               mapThemeId={working.mapTheme}
+              answerFirst={answerFirstMode(working.track)}
             />
           )}
         </motion.div>

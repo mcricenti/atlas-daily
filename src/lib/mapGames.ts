@@ -21,6 +21,7 @@ import {
   type MapKind,
   type Shape,
 } from './geoData'
+import { bringForward } from './srs'
 import { isUnitUnlocked, logAnswer, type Explorer } from './storage'
 
 export type GameMode = 'find' | 'name' | 'capitals' | 'blank' | 'neighbors' | 'fill' | 'duel'
@@ -466,7 +467,7 @@ export function applyGameResults(explorer: Explorer, results: GameResult[], q: s
     log = logAnswer({ ...next, log }, { t: now, f: r.fact.id, ok: r.stars === 2, q: `game-${q}` })
     if (r.stars === 2) next.stamps![r.fact.id] = (next.stamps![r.fact.id] ?? 0) + 1
     const card = next.cards[r.fact.id]
-    if (r.stars < 2 && card && card.dueAt > now) next.cards[r.fact.id] = { ...card, dueAt: now }
+    if (r.stars < 2 && card && card.dueAt > now) next.cards[r.fact.id] = bringForward(card, now)
   }
   next.log = log
   return next

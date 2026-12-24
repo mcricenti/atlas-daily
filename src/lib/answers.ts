@@ -1,6 +1,6 @@
 /** Forgiving checks for typed answers (kids misspell; accents are hard to type). */
 
-function normalize(s: string): string {
+export function normalize(s: string): string {
   return s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

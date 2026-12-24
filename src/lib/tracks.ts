@@ -16,12 +16,17 @@ import {
   type TrackUnit,
 } from '../data/tracks'
 import { baseFactId, fcItemOpen } from '../data/tracks/flagsCapitals'
+import { smallSteps, type SmallStep } from '../data/tracks/smallSteps'
+import { freshest } from './fresh'
 import { isDue, type CardState } from './srs'
 import type { Explorer } from './storage'
+import { voiceKey } from './voiceKey'
 
 /** Physical geography is asked through known places, so it opens after a few. */
 export const PHYSICAL_OPENS_AT = 10
 const MAX_REVIEWS = 8
+/** Teaching parts and tries for new cards in one lesson: ten is five of each. */
+const MAX_NEW_STEPS = 10
 
 /** Tracks that open place by place, as places are met in daily lessons, not unit by unit. */
 const BY_PLACE: TrackId[] = ['flags-capitals', 'people']
@@ -44,6 +49,10 @@ export type TrackStep = {
   tier: Tier
   question?: TrackQuestion
   label: string
+  /** Teaching steps: the part of the card to show now, one idea at a time */
+  part?: { from: number; to: number; sim: boolean }
+  /** More of this card is still to come, so it doesn't count as met yet */
+  more?: boolean
   /** A second, easier try at something missed earlier in the lesson */
   retry?: boolean
 }
@@ -183,24 +192,112 @@ export function trackSummary(explorer: Explorer, track: TrackId, now = Date.now(
   }
 }
 
-function askStep(item: TrackItem, explorer: Explorer, tier: Tier, label: string): TrackStep {
-  return { id: uid(item, 'ask'), item, kind: 'ask', tier, question: item.ask(tier, explorer), label }
+function askStep(item: TrackItem, tier: Tier, question: TrackQuestion, label: string): TrackStep {
+  return { id: uid(item, 'ask'), item, kind: 'ask', tier, question, label }
 }
+
+const SAMPLES = 16
+
+/** The different questions a card can ask at the given levels, own level first. */
+export function questionPool(item: TrackItem, tiers: Tier[], explorer: Explorer): TrackQuestion[] {
+  const pool = new Map<string, TrackQuestion>()
+  for (const tier of tiers) {
+    for (let i = 0; i < SAMPLES; i++) {
+      const q = item.ask(tier, explorer)
+      if (!pool.has(q.prompt)) pool.set(q.prompt, q)
+    }
+  }
+  // Starter-path children can't write yet, so they are never asked to type.
+  const all = [...pool.values()]
+  const spoken = explorer.track === 'starter' ? all.filter((q) => !q.typed) : all
+  return spoken.length ? spoken : all
+}
+
+/** What a card remembers about a question it asked (short, since it is saved). */
+export function askedKey(q: TrackQuestion): string {
+  return voiceKey(q.prompt).slice(0, 8)
+}
+
+/** Levels to draw a review from: its own first, then others, so the wording changes each time. */
+const REVIEW_TIERS: Record<Tier, Tier[]> = { 1: [1, 2], 2: [2, 3, 1], 3: [3, 2, 1] }
 
 function reviewStep(item: TrackItem, explorer: Explorer): TrackStep {
-  const tier = trackTier(explorer.cards[item.id])
-  return askStep(item, explorer, tier, TIER_LABEL[tier])
+  const card = explorer.cards[item.id]
+  const tier = trackTier(card)
+  // Typing an answer waits for level 3.
+  const pool = questionPool(item, REVIEW_TIERS[tier], explorer).filter((q, _i, all) => tier === 3 || !q.typed || all.length === 1)
+  return askStep(item, tier, freshest(pool, askedKey, card?.asked), TIER_LABEL[tier])
 }
 
-/** An easy second try at something missed earlier in the lesson. */
-export function trackRetry(item: TrackItem, explorer: Explorer): TrackStep {
-  return { ...askStep(item, explorer, 1, 'Try again'), retry: true }
+/** An easy second try at something missed earlier in the lesson, asked another way when there is one. */
+export function trackRetry(item: TrackItem, explorer: Explorer, missed?: TrackStep): TrackStep {
+  const easy = questionPool(item, [1], explorer)
+  const other = easy.filter((q) => q.prompt !== missed?.question?.prompt)
+  return {
+    ...askStep(item, 1, shuffle(other.length ? other : easy)[0], 'Try again'),
+    retry: true,
+    more: missed?.more,
+  }
+}
+
+/** Does the card's text so far say this answer? */
+function taught(lines: string[], answer: string): boolean {
+  return lines.join(' ').toLowerCase().includes(answer.toLowerCase())
 }
 
 /**
- * A short track lesson (about 3 minutes): what is due, plus up to two new
+ * The question to try right after a small step: at its level, not one already
+ * tried in this card, and about something the card has said if it can be.
+ */
+export function tryQuestion(item: TrackItem, tier: Tier, explorer: Explorer, lines: string[], tried: string[] = []): TrackQuestion {
+  const asks = Array.from({ length: SAMPLES * 2 }, () => item.ask(tier, explorer))
+  const fresh = asks.filter((q) => !tried.includes(q.prompt))
+  const pool = fresh.length ? fresh : asks
+  return pool.find((q) => taught(lines, q.answer)) ?? pool[0]
+}
+
+/** One new card as small steps: a little teaching, a try, a little more, another try. */
+function newBlock(item: TrackItem, explorer: Explorer): TrackStep[] {
+  if (!item.teach) return [askStep(item, 1, item.ask(1, explorer), 'New')]
+  const lines = item.teach.lines
+  const parts: (SmallStep & { question: TrackQuestion })[] = []
+  for (const part of smallSteps(item.id, lines.length)) {
+    const soFar = lines.slice(0, part.to)
+    const question = tryQuestion(item, part.ask, explorer, soFar, parts.map((p) => p.question.prompt))
+    const before = parts[parts.length - 1]
+    // Never ask a child to pick a place the card hasn't named: those lines join the step before.
+    if (before && question.alsoRight && !taught(soFar, question.answer)) {
+      before.to = part.to
+      before.sim ||= part.sim
+    } else parts.push({ ...part, question })
+  }
+  return parts.flatMap((part, i) => {
+    const more = i < parts.length - 1
+    const teach: TrackStep = {
+      id: uid(item, 'teach'),
+      item,
+      kind: 'teach',
+      tier: 1,
+      label: i ? 'One more thing' : 'New',
+      part: { from: part.from, to: part.to, sim: part.sim },
+      more,
+    }
+    return [teach, { ...askStep(item, 1, part.question, 'Practice'), more }]
+  })
+}
+
+/** The question from memory that ends a simulation: about the part of the card it shows. */
+export function simQuestion(item: TrackItem, explorer: Explorer): TrackStep {
+  const lines = item.teach?.lines ?? []
+  const parts = smallSteps(item.id, lines.length)
+  const part = parts.find((p) => p.sim) ?? parts[0]
+  return askStep(item, 1, tryQuestion(item, part.ask, explorer, lines.slice(0, part.to)), 'From memory')
+}
+
+/**
+ * A short track lesson (about 5 minutes): what is due, plus up to two new
  * items (three for flags & capitals), fewer on days with lots to review.
- * Each new item is taught, then practised straight away.
+ * Each new item is taught one idea at a time, and each idea is tried straight away.
  */
 export function buildTrackSession(explorer: Explorer, track: TrackId, now = Date.now()): TrackStep[] {
   if (trackLock(explorer, track) && dueTrackItems(explorer, track, now).length === 0) return []
@@ -223,12 +320,14 @@ export function buildTrackSession(explorer: Explorer, track: TrackId, now = Date
   }
 
   const reviews = shuffle(reviewItems).map((i) => reviewStep(i, explorer))
-  const blocks = fresh.map((item) => {
-    const block: TrackStep[] = []
-    if (item.teach) block.push({ id: uid(item, 'teach'), item, kind: 'teach', tier: 1, label: 'New' })
-    block.push(askStep(item, explorer, 1, item.teach ? 'Practice' : 'New'))
-    return block
-  })
+  // One or two new cards, as long as that isn't too many small steps for one sitting.
+  const blocks: TrackStep[][] = []
+  for (const item of fresh) {
+    const block = newBlock(item, explorer)
+    const size = blocks.flat().length + block.length
+    if (blocks.length && size > MAX_NEW_STEPS) break
+    blocks.push(block)
+  }
 
   const steps: TrackStep[] = reviews.splice(0, 2)
   for (const block of blocks) steps.push(...block, ...reviews.splice(0, 2))

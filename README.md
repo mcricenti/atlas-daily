@@ -33,9 +33,28 @@ one is picked). Logic: `STARTER_UNITS` in `src/data/curriculum-types.ts`, `facts
 Disputed places (Taiwan, Palestine, Kosovo, Western Sahara) and territories of other countries are left out.
 The extra countries live in `src/data/curriculum-facts-more.ts`.
 
+## How it teaches
+
+Four rules hold everywhere a child learns or is asked something:
+
+1. **Answer before choices.** A question with choices first asks the child to say the answer out loud (or type it);
+   only then do the choices show. On the starter path there is one big "I said it!" button and nothing to type.
+   A typed answer is never marked wrong: if it isn't clearly right, the choices follow. "I'm not sure yet" is
+   always fine; a right pick after it brings the card back sooner. Questions that can't be asked without their
+   choices ("Which one is bigger?") and map taps go straight on.
+   (`src/lib/answerFirst.ts`, `src/components/AnswerFirst.tsx`)
+2. **Mastery over days.** Only the first right answer of the day to a card that is due moves it toward "Mastered"
+   (`answerCard` in `src/lib/srs.ts`). A place missed in a map game comes back at once, and its gap shrinks to the
+   days that really passed (`bringForward`).
+3. **Fresh questions.** Each card remembers the last few questions it was asked (`asked`, optional, so older saves
+   still work) and a review picks one it hasn't had lately. (`src/lib/fresh.ts`)
+4. **Small steps.** Daily lessons tour one place and practice it before the next. Extra lessons split a card into its
+   ideas: teach one, try it, then add the next (`src/data/tracks/smallSteps.ts`). Every simulation ends with one
+   question from memory: the next question in a lesson, or its own button in the Play lab (never scored there).
+
 ## Explorer tracks (extra lessons beside the trail)
 
-Nine short side lessons on Home, about 3 minutes each, so the app keeps growing past naming places.
+Nine short side lessons on Home, about 5 minutes each, so the app keeps growing past naming places.
 They don't change the 10-minute daily lesson. Each item is a spaced-review card with the same rules as
 places (taught first, then practised; a right answer counts once a day and only when due; misses come back
 later in the lesson; questions get harder from level 1 to 3; read-aloud reads questions and choices).

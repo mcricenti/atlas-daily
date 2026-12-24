@@ -1,14 +1,22 @@
 /** The Play lab: every simulation in one place, to play with any time. Nothing here is scored or saved. */
 import { useEffect, useState } from 'react'
-import { getTrack } from '../../data/tracks'
+import { getTrack, getTrackItem } from '../../data/tracks'
 import { LAB, SIM_FOR_CARD, type LabEntry } from '../../data/tracks/sims'
+import { answerFirstMode } from '../../lib/answerFirst'
 import { canSpeak, speakLines, stopSpeech } from '../../lib/narrator'
 import { playTap } from '../../lib/sfx'
 import { readAloudOn, type Explorer } from '../../lib/storage'
+import { simQuestion, type TrackStep } from '../../lib/tracks'
+import { TrackQuestionView } from '../TrackPlayer'
 import { SimCard } from './SimCard'
 
 export function SimLab({ explorer, onBack }: { explorer: Explorer; onBack: () => void }) {
   const [open, setOpen] = useState<LabEntry | null>(null)
+  const [won, setWon] = useState(false)
+  /** The one question from memory that ends a simulation; the simulation is put away while it's asked */
+  const [question, setQuestion] = useState<TrackStep | null>(null)
+  const [asked, setAsked] = useState(false)
+  const [got, setGot] = useState(false)
   const narrate = readAloudOn(explorer)
   const starter = explorer.track === 'starter'
   useEffect(() => {
@@ -21,11 +29,25 @@ export function SimLab({ explorer, onBack }: { explorer: Explorer; onBack: () =>
 
   function show(entry: LabEntry | null) {
     playTap()
+    stopSpeech()
     setOpen(entry)
+    setWon(false)
+    setQuestion(null)
+    setAsked(false)
+    window.scrollTo(0, 0)
+  }
+
+  function askFromMemory() {
+    const item = open && getTrackItem(open.cardId)
+    if (!item) return
+    playTap()
+    stopSpeech()
+    setQuestion(simQuestion(item, explorer))
     window.scrollTo(0, 0)
   }
 
   if (open) {
+    const next = all[(all.findIndex((e) => e.cardId === open.cardId) + 1) % all.length]
     return (
       <div className="mx-auto max-w-2xl px-4 py-6">
         <div className="flex justify-between">
@@ -34,20 +56,58 @@ export function SimLab({ explorer, onBack }: { explorer: Explorer; onBack: () =>
           </button>
           <button
             type="button"
-            onClick={() => show(all[(all.findIndex((e) => e.cardId === open.cardId) + 1) % all.length])}
+            onClick={() => show(next)}
             className="rounded-xl bg-white/70 px-4 py-2.5 text-base font-bold text-ocean-900"
           >
             Next one →
           </button>
         </div>
         <h1 className="mt-3 font-display text-3xl text-ocean-950">{open.icon} {open.title}</h1>
+        {asked ? (
+          <div className="mt-5 rounded-3xl border-4 border-sea-200 bg-white p-6 text-center">
+            <p className="text-6xl" aria-hidden>{got ? '🧠⭐' : '🧠'}</p>
+            <p className="mt-2 font-display text-3xl text-ocean-950">{got ? 'You remembered it!' : 'Now you know it!'}</p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <button type="button" onClick={() => show(open)} className="rounded-2xl bg-sand-100 px-5 py-4 text-lg font-extrabold text-ocean-900">
+                Play it again
+              </button>
+              <button type="button" onClick={() => show(next)} className="rounded-2xl bg-coral px-5 py-4 text-lg font-extrabold text-white shadow-md">
+                {next.icon} {next.title} →
+              </button>
+            </div>
+          </div>
+        ) : question ? (
+          <div className="mt-5 rounded-3xl border-4 border-sea-200 bg-white p-4 sm:p-6">
+            <TrackQuestionView
+              key={question.id}
+              step={question}
+              cheer="You remembered!"
+              readAloud={narrate}
+              answerFirst={answerFirstMode(explorer.track)}
+              onAnswer={setGot}
+              onNext={() => setAsked(true)}
+            />
+          </div>
+        ) : (
         <SimCard
           key={open.cardId}
           use={SIM_FOR_CARD[open.cardId]}
           explorer={explorer}
           narrate={narrate}
+          onWon={() => setWon(true)}
           fallback={<p className="mt-6 text-lg font-bold text-ocean-900">This one isn’t working right now. Try another!</p>}
         />
+        )}
+        {won && !question && (
+          <button
+            type="button"
+            onClick={askFromMemory}
+            className="animate-pop mt-4 w-full rounded-2xl bg-coral px-5 py-4 text-xl font-extrabold text-white shadow-md"
+            style={{ touchAction: 'manipulation' }}
+          >
+            🧠 One question from memory →
+          </button>
+        )}
       </div>
     )
   }

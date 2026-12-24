@@ -12,12 +12,14 @@ import {
   capitalize,
   clearDirection,
   directionBetween,
+  fixedQuestion,
   knownPlaces,
   pick,
   placeCoords,
   placeName,
   shuffle,
   withChoices,
+  type FixedQ,
 } from './helpers'
 import type { Dir, KeySymbol, LonLat, Tier, TrackItem, TrackQuestion, TrackUnit } from './types'
 
@@ -243,6 +245,30 @@ function theThing(symbol: KeySymbol): string {
   return KEY_NAMES[symbol].replace(/^an? /, 'the ').replace(/^mountains$/, 'the mountains')
 }
 
+/** What the real thing is, for symbols without a neighbor to ask about on the practice map. */
+const KEY_MORE: Partial<Record<KeySymbol, FixedQ>> = {
+  river: {
+    prompt: 'Which way do rivers flow?',
+    answer: 'Downhill, from high land to low land',
+    wrong: ['Uphill, from low land to high land', 'Around in a circle', 'Always toward the north'],
+  },
+  capital: {
+    prompt: 'Who works in a capital city?',
+    answer: 'The leaders of a state or country',
+    wrong: ['Only farmers', 'Only sailors', 'Nobody'],
+  },
+  road: {
+    prompt: 'What do roads connect?',
+    answer: 'Towns and cities',
+    wrong: ['Clouds', 'Rivers and oceans', 'Mountain tops'],
+  },
+  border: {
+    prompt: 'What is a border?',
+    answer: 'Where one state or country ends and the next begins',
+    wrong: ['The middle of a country', 'The highest place on a map', 'A road between two cities'],
+  },
+}
+
 function keyItem(symbol: KeySymbol, teach: string[]): TrackItem {
   const all = Object.values(KEY_NAMES)
   return {
@@ -255,6 +281,8 @@ function keyItem(symbol: KeySymbol, teach: string[]): TrackItem {
       if (tier >= 3) {
         const q = keymapDirectionQuestion(symbol)
         if (q) return q
+        const more = KEY_MORE[symbol]
+        if (more) return fixedQuestion(more)
       }
       if (tier >= 2) {
         return {

@@ -100,6 +100,8 @@ export type TrackQuestion = {
   answer: string
   /** Text choices (shuffled), or fact ids when `flagChoices` is set */
   choices?: string[]
+  /** Other right answers, when a child answers before the choices show */
+  alsoRight?: string[]
   /** Choices are fact ids drawn as flags */
   flagChoices?: boolean
   /** Type the answer instead of picking */

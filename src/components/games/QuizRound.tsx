@@ -19,6 +19,7 @@ import {
   type Tap,
 } from '../../lib/mapGames'
 import { loadVoicePref, speak } from '../../lib/narrator'
+import { AnswerFirst, justShown, type FirstTry } from '../AnswerFirst'
 import { GameMap, MapLoading, type MarkedFact } from './GameMap'
 import { COLORS, useAtlas } from './gameKit'
 import { PlaceReveal } from './PlaceReveal'
@@ -51,6 +52,8 @@ export function QuizRound({
 }) {
   const [qtypes] = useState(() => qTypesFor(mode, facts.length))
   const [idx, setIdx] = useState(0)
+  /** Said out loud first; then the choices show */
+  const [said, setSaid] = useState<FirstTry | null>(null)
   const [phase, setPhase] = useState<Phase>('ask')
   const [results, setResults] = useState<GameResult[]>([])
   const [message, setMessage] = useState('')
@@ -93,6 +96,7 @@ export function QuizRound({
       return
     }
     setIdx((i) => i + 1)
+    setSaid(null)
     setPhase('ask')
     setMessage('')
     setWrongTap(null)
@@ -118,7 +122,7 @@ export function QuizRound({
   }
 
   function onPick(name: string) {
-    if (phase !== 'ask') return
+    if (phase !== 'ask' || justShown(said)) return
     if (name === answer) {
       finish(
         2,
@@ -210,7 +214,11 @@ export function QuizRound({
         </p>
       )}
 
-      {!tapping && (
+      {!tapping && !said && !answered && (
+        <AnswerFirst mode="say" answers={[answer]} onRight={() => onPick(answer)} onReady={setSaid} />
+      )}
+
+      {!tapping && (said || answered) && (
         <div className="mt-3 grid grid-cols-2 gap-2">
           {choices.map((c) => {
             const isAnswer = answered && c === answer
