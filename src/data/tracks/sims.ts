@@ -307,7 +307,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
   'ms-key-river': {
     spec: { sim: 'river-maker' },
     goal: 'Rub the land to build a mountain. Watch where the rain runs!',
-    done: 'Rivers always run downhill, from high land to the sea.',
+    done: 'Water always runs downhill, so rivers run from high land to low land. Most end at the sea.',
     keepPicture: true,
   },
   'ms-key-lake': key('lake', 'a lake'),
