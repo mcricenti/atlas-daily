@@ -42,7 +42,7 @@ export const PHYSICAL_UNITS: TrackUnit[] = [
   },
 ]
 
-type Feature = {
+export type Feature = {
   key: string
   name: string
   kind: 'river' | 'range' | 'desert'
@@ -567,6 +567,11 @@ function biomeItem(b: Biome): TrackItem {
 }
 
 const ALL_FEATURES = [...RIVERS, ...RANGES, ...DESERTS]
+
+/** The river, range or desert behind a card like `pg-nile`. */
+export function featureForCard(cardId: string): Feature | undefined {
+  return ALL_FEATURES.find((f) => `pg-${f.key}` === cardId)
+}
 
 export const PHYSICAL_ITEMS: TrackItem[] = [
   ...RIVERS.map((f) => featureItem(f, ALL_FEATURES, 'pg-rivers')),

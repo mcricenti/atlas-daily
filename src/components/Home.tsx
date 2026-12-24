@@ -26,6 +26,7 @@ type Props = {
   onOpenProgress: () => void
   onOpenAtlas: () => void
   onOpenGames: () => void
+  onOpenLab: () => void
   onStartBoss: () => void
   onOpenDuel: () => void
   onOpenShop: () => void
@@ -39,6 +40,7 @@ export function Home({
   onOpenProgress,
   onOpenAtlas,
   onOpenGames,
+  onOpenLab,
   onStartBoss,
   onOpenDuel,
   onOpenShop,
@@ -288,6 +290,12 @@ export function Home({
           sub="7 games and a sticker book"
           onClick={onOpenGames}
           icon={<span className="text-3xl">📍</span>}
+        />
+        <HomeTile
+          title="Play lab"
+          sub="Spin Earth, erupt a volcano, make rain"
+          onClick={onOpenLab}
+          icon={<span className="text-3xl">🧪</span>}
         />
         <HomeTile
           title="My Atlas"

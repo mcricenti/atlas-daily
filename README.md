@@ -72,6 +72,17 @@ later in the lesson; questions get harder from level 1 to 3; read-aloud reads qu
   House, placed on the map. Landmarks that are already daily-lesson places (the Great Wall, the Grand Canyon,
   Niagara Falls and others) are left out so they aren't reviewed twice.
 
+**Simulations.** Most track lessons end their teaching card with something to play with: the child moves, drags
+or holds something and sees what it changes. A goal line says what to try, a star marks it done, and nothing is
+graded (skipping it costs nothing). Examples: spin Earth to make night fall on your home state, drag a storm over
+warm water and then over land, hold a button to push up magma, rub the land and watch the rivers move, sail the
+Nile, walk to a treasure by compass. Flags & capitals, people & cultures and landmarks have none on purpose: they
+are facts about places, shown with maps and photos. The **Play lab** tile on Home opens all of them any time;
+latitude & longitude and time zones stay hidden there on the starter path. The simulations are simplified for
+children (the biome, climate and storm numbers are typical values, not data). Which card gets which one:
+`src/data/tracks/sims.ts`; the rules behind them, with tests: `src/lib/sims.ts`; drawings:
+`src/components/sims/`. A simulation that fails to load falls back to the card's picture.
+
 A unit inside a track opens when every item in the one before it has been met and most were answered right
 on two different days. Track cards live in each child's saved cards under `ms-…`, `pg-…`, `fc-…`, `sp-…`,
 `wc-…`, `vq-…`, `pc-…`, `wf-…` and `fl-…` ids, so

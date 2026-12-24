@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { getFact } from '../data/curriculum'
 import { flagUrl } from '../data/flags'
 import { getTrack, type TrackId } from '../data/tracks'
+import { SIM_FOR_CARD } from '../data/tracks/sims'
 import { checkTyped } from '../lib/answers'
 import { canSpeak, loadVoicePref, pronounce, speakLines, spokenChoices, stopSpeech } from '../lib/narrator'
 import { playCorrect, playFanfare, playWrong } from '../lib/sfx'
@@ -20,6 +21,7 @@ import { LandmarkStage } from './LandmarkStage'
 import { PhotoPanel } from './PhotoPanel'
 import { HearButton, Mark, Tap } from './QuestionView'
 import { TrackVisual } from './TrackVisual'
+import { SimCard } from './sims/SimCard'
 
 const MAX_RETRIES = 3
 const CHEERS = ['Yes!', 'You got it!', 'Nice work!', 'Exactly right!', 'Great thinking!']
@@ -190,7 +192,13 @@ export function TrackPlayer({ explorer, track, onUpdate, onExit }: Props) {
           className="rounded-3xl border border-ocean-900/8 bg-white/85 p-5 shadow-lg backdrop-blur sm:p-8"
         >
           {step.kind === 'teach' ? (
-            <TeachCard step={step} trackTitle={info.title} narrate={readAloud || loadVoicePref()} onDone={onTeachDone} />
+            <TeachCard
+              step={step}
+              trackTitle={info.title}
+              explorer={working}
+              narrate={readAloud || loadVoicePref()}
+              onDone={onTeachDone}
+            />
           ) : (
             <TrackQuestionView
               step={step}
@@ -209,16 +217,21 @@ export function TrackPlayer({ explorer, track, onUpdate, onExit }: Props) {
 function TeachCard({
   step,
   trackTitle,
+  explorer,
   narrate,
   onDone,
 }: {
   step: TrackStep
   trackTitle: string
+  explorer: Explorer
   narrate: boolean
   onDone: () => void
 }) {
   const teach = step.item.teach!
-  const key = teach.lines.join('|')
+  const sim = SIM_FOR_CARD[step.item.id]
+  // The lesson first, then what to try in the simulation.
+  const spoken = sim ? [...teach.lines, sim.goal] : teach.lines
+  const key = spoken.join('|')
   useEffect(() => {
     if (!narrate || !canSpeak()) return
     return speakLines(key.split('|'))
@@ -233,7 +246,7 @@ function TeachCard({
         {canSpeak() && (
           <button
             type="button"
-            onClick={() => speakLines(teach.lines)}
+            onClick={() => speakLines(spoken)}
             aria-label="Hear it again"
             className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sand-100 text-lg text-ocean-900 shadow-sm"
           >
@@ -244,7 +257,7 @@ function TeachCard({
       {teach.visual?.type === 'world' && step.item.track === 'landmarks' ? (
         <LandmarkStage id={step.item.id} title={step.item.title} visual={teach.visual} />
       ) : (
-        teach.visual && <TrackVisual visual={teach.visual} />
+        teach.visual && (!sim || sim.keepPicture) && <TrackVisual visual={teach.visual} />
       )}
       <div className="mt-5 space-y-2">
         {teach.lines.map((line) => (
@@ -253,6 +266,14 @@ function TeachCard({
           </p>
         ))}
       </div>
+      {sim && (
+        <SimCard
+          use={sim}
+          explorer={explorer}
+          narrate={narrate}
+          fallback={teach.visual && !sim.keepPicture ? <TrackVisual visual={teach.visual} /> : null}
+        />
+      )}
       <button
         type="button"
         onClick={(e) => {
