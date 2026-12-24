@@ -59,11 +59,13 @@ export function SimCard({
   use,
   explorer,
   narrate,
+  onWon,
   fallback = null,
 }: {
   use: SimUse
   explorer: Explorer | null
   narrate: boolean
+  onWon?: () => void
   fallback?: ReactNode
 }) {
   const [won, setWon] = useState(false)
@@ -78,6 +80,9 @@ export function SimCard({
     setWon(true)
     playFanfare()
     say(use.done)
+    onWon?.()
+    // `onWon` only marks the win; a new function each time shouldn't restart the simulation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [say, use.done])
   return (
     <Guard fallback={fallback}>

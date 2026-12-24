@@ -3,6 +3,7 @@ import { ISO2 } from '../data/flags'
 import { CAPITAL_COORDS } from '../data/geo/capitalCoords'
 import { GEO_FACTS } from '../data/geo/geoFacts'
 import { WORLD_PLACES } from '../data/geo/worldCoords'
+import { freshest } from './fresh'
 import { ensureCard, trickyFacts, type Explorer } from './storage'
 import { isDue, type CardState } from './srs'
 
@@ -33,6 +34,10 @@ export type LessonStep = {
   /** Correct answer text */
   answer: string
   choices?: string[]
+  /** How to ask it before the choices show, when `prompt` leans on them ("Which of these…") */
+  openPrompt?: string
+  /** Other right answers, when a child answers before the choices show */
+  alsoRight?: string[]
   /** For map steps: the places that can be tapped */
   mapOptions?: GeoFact[]
   /**
@@ -220,6 +225,8 @@ export function makeQuestion(
       return {
         ...base,
         prompt: `Which of these shares a border with ${fact.name}?`,
+        openPrompt: `Which ${sizeWord(fact)} shares a border with ${fact.name}?`,
+        alsoRight: names,
         answer: answer.name,
         choices: shuffle([answer.name, ...pool.slice(0, 3).map((f) => f.name)]),
         explain: `${fact.name} borders ${listNames(names)}.`,
@@ -314,10 +321,18 @@ function listNames(names: string[]): string {
   return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
 }
 
+/** Starter-path children can't write yet, so they are never asked to type. */
+function reviewModes(explorer: Explorer, fact: GeoFact, tier: 1 | 2 | 3): QuestionKind[] {
+  const modes = modesFor(fact, tier)
+  return explorer.track === 'starter' ? modes.map((m) => (m === 'type' ? 'capital' : m)) : modes
+}
+
 /** A question about a place someone has already met, at the right difficulty. */
 export function makeReview(explorer: Explorer, fact: GeoFact, minTier: 1 | 2 | 3 = 1): LessonStep {
   const tier = Math.max(minTier, tierFor(explorer.cards[fact.id])) as 1 | 2 | 3
-  const step = makeQuestion(fact, pick(modesFor(fact, tier)), TIER_LABEL[tier])
+  // A different kind of question from the last few times, so it's the place that is learned, not the question.
+  const kind = freshest(shuffle(reviewModes(explorer, fact, tier)), (k) => k, explorer.cards[fact.id]?.asked)
+  const step = makeQuestion(fact, kind, TIER_LABEL[tier])
   step.fromEarlierUnit = !unitHasFact(explorer.currentUnitId, fact, explorer)
   return step
 }

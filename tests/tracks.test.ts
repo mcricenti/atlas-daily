@@ -110,7 +110,7 @@ test('a new child starts map skills with the compass, taught first', () => {
   const e = createExplorer('Giada')
   assert.equal(trackLock(e, 'map-skills'), null)
   const steps = buildTrackSession(e, 'map-skills')
-  assert.equal(steps.length, 4) // two new directions, each taught then practised
+  assert.equal(steps.length, 8) // two new directions, each in two small steps: a little teaching, then a try
   assert.equal(steps[0].kind, 'teach')
   assert.equal(steps[0].item.unitId, 'ms-compass')
   assert.equal(steps[1].kind, 'ask')

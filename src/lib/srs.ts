@@ -15,6 +15,8 @@ export type CardState = {
   mastered: boolean
   /** Local day (YYYY-MM-DD) this card's schedule last changed, so it moves at most once a day */
   lastReviewDay?: string
+  /** The last few questions asked about this card, newest last (see lib/fresh.ts) */
+  asked?: string[]
 }
 
 export type Grade = 0 | 1 | 2 | 3
@@ -104,6 +106,15 @@ export function reviewCard(
   next.dueAt = now + next.interval * DAY
   next.mastered = next.repetitions >= 4 && next.interval >= 14 && next.streak >= 3
   return next
+}
+
+/**
+ * Makes a card due now. Its gap shrinks to the days that really went by, so
+ * coming back early can't carry a place to "Mastered" sooner.
+ */
+export function bringForward(card: CardState, now: number): CardState {
+  const since = (now - (card.dueAt - card.interval * DAY)) / DAY
+  return { ...card, dueAt: now, interval: Math.min(card.interval, Math.max(0.25, Math.round(since * 10) / 10)) }
 }
 
 export function masteryLabel(card: CardState | undefined): string {

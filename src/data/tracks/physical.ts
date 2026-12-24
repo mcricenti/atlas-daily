@@ -7,7 +7,7 @@
 import { FACTS, getFact, type GeoFact } from '../curriculum'
 import { WORLD_PLACES } from '../geo/worldCoords'
 import type { Explorer } from '../../lib/storage'
-import { capitalize, knownPlaces, pick, placeName, withChoices } from './helpers'
+import { capitalize, fixedQuestion, knownPlaces, pick, placeName, withChoices, type FixedQ } from './helpers'
 import type { BiomeId, LonLat, Tier, TrackItem, TrackQuestion, TrackUnit, Visual } from './types'
 
 export const PHYSICAL_UNITS: TrackUnit[] = [
@@ -407,6 +407,7 @@ function featureItem(f: Feature, all: Feature[], unitId: string): TrackItem {
           return {
             prompt: `${capitalize(theFeature(f))} ${words.verb} which of these ${what}?`,
             answer: answer.name,
+            alsoRight: (tie.kind === 'state' ? (f.states ?? []) : f.countries).map((id) => getFact(id)?.name ?? '').filter(Boolean),
             choices: withChoices(answer.name, tie.others.map((o) => o.name)),
             visual: featureVisual(f, false),
             fixed: true,
@@ -427,7 +428,7 @@ function featureItem(f: Feature, all: Feature[], unitId: string): TrackItem {
         const continent = getFact(f.continent)!
         const continents = FACTS.filter((c) => c.kind === 'continent').map((c) => c.name)
         return {
-          prompt: `Which continent is ${theFeature(f)} in?`,
+          prompt: `Which continent ${f.kind === 'range' ? 'are' : 'is'} ${theFeature(f)} in?`,
           answer: continent.name,
           choices: withChoices(continent.name, continents),
           visual: featureVisual(f, false),
@@ -461,6 +462,8 @@ type Biome = {
   describe: string
   /** Places with a lot of this biome, as fact ids */
   examples: string[]
+  /** What lives or grows there, asked now and then instead of where it is */
+  more: FixedQ
   teach: string[]
 }
 
@@ -470,6 +473,7 @@ export const BIOMES: Biome[] = [
     name: 'Rainforest',
     describe: 'Which biome is hot and very rainy, with tall trees and more animals than anywhere else?',
     examples: ['sa-brazil', 'af-dr-congo', 'as-indonesia', 'sa-peru'],
+    more: { prompt: 'What lives in the tall trees of a rainforest?', answer: 'Monkeys, parrots and frogs', wrong: ['Polar bears', 'Camels', 'Caribou'] },
     teach: [
       'A biome is a big area with its own weather, plants and animals.',
       'A rainforest is hot and wet all year. Its tall trees are home to monkeys, parrots and frogs.',
@@ -481,6 +485,7 @@ export const BIOMES: Biome[] = [
     name: 'Desert',
     describe: 'Which biome gets almost no rain, so only tough plants like cactuses grow?',
     examples: ['af-egypt', 'as-saudi', 'af-libya', 'us-nv', 'us-az'],
+    more: { prompt: 'How do cactuses live in a dry desert?', answer: 'They store water', wrong: ['They move to the sea', 'They drink snow all year', 'They hide under the ground'] },
     teach: [
       'A desert gets very little rain.',
       'Plants like cactuses store water, and many animals hide from the heat in the day.',
@@ -492,6 +497,7 @@ export const BIOMES: Biome[] = [
     name: 'Grassland',
     describe: 'Which biome is wide and flat and covered in grass, with only a few trees?',
     examples: ['af-kenya', 'af-tanzania', 'sa-argentina', 'us-ks', 'us-ne'],
+    more: { prompt: 'Which animals live on the African savanna?', answer: 'Zebras, lions and elephants', wrong: ['Penguins', 'Polar bears', 'Moose'] },
     teach: [
       'A grassland is wide, flat land covered in grass, with only a few trees.',
       'In Africa it is called the savanna, where zebras, lions and elephants live.',
@@ -503,6 +509,7 @@ export const BIOMES: Biome[] = [
     name: 'Tundra',
     describe: 'Which biome is cold and treeless, with ground that stays frozen under the surface?',
     examples: ['na-canada', 'us-ak', 'wr-iceland'],
+    more: { prompt: 'What is it like under the ground in the tundra?', answer: 'Frozen all year', wrong: ['Hot and sandy', 'Full of tree roots', 'Full of lava'] },
     teach: [
       'The tundra is cold, flat land near the top of the world, where no trees can grow.',
       'Under the ground it stays frozen all year. Caribou and arctic foxes live there.',
@@ -513,6 +520,7 @@ export const BIOMES: Biome[] = [
     name: 'Taiga',
     describe: 'Which biome is a huge snowy forest of pine and spruce trees?',
     examples: ['eu-russia', 'na-canada', 'eu-finland', 'eu-sweden'],
+    more: { prompt: 'Which trees grow in the taiga?', answer: 'Pine and spruce trees', wrong: ['Palm trees', 'Banana plants', 'Cactuses'] },
     teach: [
       'The taiga is a giant snowy forest of pine and spruce trees.',
       'It is the biggest biome on land. It stretches across Russia and Canada. Moose and bears live there.',
@@ -523,6 +531,7 @@ export const BIOMES: Biome[] = [
     name: 'Polar ice',
     describe: 'Which biome is covered in thick ice and snow all year, near the North and South Poles?',
     examples: ['cont-an', 'wr-greenland'],
+    more: { prompt: 'Which continent is almost all ice?', answer: 'Antarctica', wrong: ['Africa', 'Europe', 'Australia'] },
     teach: [
       'Near the North and South Poles, thick ice covers the land all year.',
       'Antarctica is almost all ice. Penguins live there, and polar bears live in the far north.',
@@ -540,6 +549,7 @@ function biomeItem(b: Biome): TrackItem {
     teach: { lines: b.teach, visual: { type: 'biome', biome: b.id } },
     ask(tier: Tier, explorer: Explorer | null): TrackQuestion {
       if (tier >= 3) {
+        if (Math.random() < 0.5) return fixedQuestion(b.more)
         const known = new Set(explorer?.introduced ?? [])
         const place = b.examples.map((id) => getFact(id)).find((x) => x && known.has(x.id))
         // Only ask about places that belong to one biome in these examples.
@@ -551,6 +561,7 @@ function biomeItem(b: Biome): TrackItem {
             explain: `${capitalize(placeName(place))} has a lot of ${b.name.toLowerCase()}.`,
           }
         }
+        return fixedQuestion(b.more)
       }
       if (tier >= 2) {
         return { prompt: b.describe, answer: b.name, choices: withChoices(b.name, names), fixed: true }

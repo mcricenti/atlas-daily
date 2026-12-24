@@ -343,7 +343,7 @@ export function Home({
       <section className="mt-10">
         <div className="mb-3 flex items-end justify-between">
           <h3 className="font-display text-2xl text-ocean-950">Explorer tracks</h3>
-          <p className="text-sm font-semibold text-ocean-700">Short extra lessons, about 3 minutes</p>
+          <p className="text-sm font-semibold text-ocean-700">Short extra lessons, about 5 minutes</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           {TRACKS.map((t) => {

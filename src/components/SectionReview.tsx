@@ -240,7 +240,7 @@ export function SectionReview({ unitId, homeState, onBack }: Props) {
             <p className="w-full text-lg font-extrabold text-ocean-950">
               Score: {score!.correct}/{score!.total}
               {score!.correct === score!.total
-                ? ' — Section mastered!'
+                ? ' — Every one right!'
                 : ' — Fix the coral ones and try again.'}
             </p>
             <button

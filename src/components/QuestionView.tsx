@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flagUrl } from '../data/flags'
 import { MEMORY_HOOKS } from '../data/memoryHooks'
+import { needsChoices, type AnswerFirstMode, type HowAnswered } from '../lib/answerFirst'
 import { checkTyped } from '../lib/answers'
 import { canSpeak, pronounce, speakLines, spokenChoices } from '../lib/narrator'
 import type { LessonStep } from '../lib/session'
 import { playCorrect, playWrong } from '../lib/sfx'
+import { AnswerFirst, FirstTryNote, type FirstTry } from './AnswerFirst'
 import { AtlasMap } from './AtlasMap'
 import { PinDropMap } from './PinDropMap'
 
@@ -13,7 +15,7 @@ const CHEERS = ['Yes!', 'You got it!', 'Nice work!', 'Exactly right!', 'Great me
 type Props = {
   step: LessonStep
   /** Called once, the moment the question is answered */
-  onAnswer: (correct: boolean) => void
+  onAnswer: (correct: boolean, how: HowAnswered) => void
   /** Called when it is time to move on */
   onNext: () => void
   /** Number used to vary the cheer */
@@ -22,6 +24,8 @@ type Props = {
   readAloud?: boolean
   /** Explorer's chosen map theme id */
   mapThemeId?: string
+  /** Say or type the answer before the choices show */
+  answerFirst?: AnswerFirstMode
 }
 
 type Feedback = 'correct' | 'close' | 'wrong' | null
@@ -60,12 +64,14 @@ export function QuestionView({
   cheerIndex = 0,
   readAloud = false,
   mapThemeId,
+  answerFirst = 'say',
 }: Props) {
   const [feedback, setFeedback] = useState<Feedback>(null)
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [pinMiles, setPinMiles] = useState<number | null>(null)
   const [typed, setTyped] = useState('')
+  const [first, setFirst] = useState<FirstTry | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const nextRef = useRef(onNext)
   useEffect(() => {
@@ -82,15 +88,25 @@ export function QuestionView({
     if (step.kind === 'type') inputRef.current?.focus()
   }, [step.kind])
 
-  // The question, then its choices, so a child who can't read yet can still answer.
-  const spokenLines = step.choices?.length
-    ? [step.prompt, ...spokenChoices(step.choices)]
-    : [step.prompt]
-  const spokenKey = spokenLines.join('|')
+  // Questions with choices are answered out loud (or typed) first; then the choices show.
+  const waiting = Boolean(step.choices?.length) && !needsChoices(step.prompt) && !first && !feedback
+  const prompt = waiting ? (step.openPrompt ?? step.prompt) : step.prompt
+  // The choices are read out only once they show, so a child who can't read yet can still answer.
+  const spokenLines = waiting ? [prompt] : step.choices?.length ? [step.prompt, ...spokenChoices(step.choices)] : [step.prompt]
+  // After the first try the question has been heard, so only its choices are read.
+  const autoLines =
+    first && step.choices
+      ? spokenChoices(step.choices)
+      : waiting && answerFirst === 'say'
+        ? [prompt, 'Say your answer out loud!']
+        : spokenLines
+  const spokenKey = autoLines.join('|')
 
   useEffect(() => {
-    if (!readAloud || !canSpeak()) return
+    if (!readAloud || !canSpeak() || feedback) return
     return speakLines(spokenKey.split('|'))
+    // The answer itself starts nothing new to read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step.id, spokenKey, readAloud])
 
   // Right answers move on by themselves; misses wait so there is time to read.
@@ -108,7 +124,7 @@ export function QuestionView({
     setFeedback(correct ? (close ? 'close' : 'correct') : 'wrong')
     if (correct) playCorrect()
     else playWrong()
-    onAnswer(correct)
+    onAnswer(correct, first?.how ?? 'recalled')
   }
 
   function submitTyped() {
@@ -131,7 +147,7 @@ export function QuestionView({
             {step.kind === 'between' ? `🚗 ${step.phaseLabel}` : step.kind === 'pin' ? `🎯 ${step.phaseLabel}` : step.phaseLabel}
           </p>
           <h2 className="mt-2 font-display text-2xl text-ocean-950 sm:text-3xl">
-            {step.prompt}
+            {prompt}
           </h2>
         </div>
         {speakable && (
@@ -154,6 +170,17 @@ export function QuestionView({
           className="mx-auto mt-5 h-36 w-auto rounded-lg border border-ocean-900/15 shadow-md sm:h-44"
         />
       )}
+
+      {waiting && step.choices && (
+        <AnswerFirst
+          mode={answerFirst}
+          answers={[step.answer, ...(step.alsoRight ?? [])]}
+          wrong={step.choices.filter((c) => c !== step.answer)}
+          onRight={(close) => answer(true, close && !step.alsoRight)}
+          onReady={setFirst}
+        />
+      )}
+      {first && !feedback && <FirstTryNote first={first} />}
 
       {step.choices && step.kind === 'bigger' && (
         <div className="mt-6 grid grid-cols-2 gap-3">
@@ -185,11 +212,8 @@ export function QuestionView({
         </div>
       )}
 
-      {step.choices && step.kind !== 'bigger' && (
-        <div className="mt-6 grid gap-3">
-          {step.kind === 'name' && step.explain && !feedback && (
-            <p className="text-sm font-semibold text-ocean-700">{step.explain}</p>
-          )}
+      {step.choices && step.kind !== 'bigger' && !waiting && (first || !right) && (
+        <div className="mt-4 grid gap-3">
           {step.choices.map((choice) => {
             const isRight = choice === step.answer
             const picked = selectedChoice === choice

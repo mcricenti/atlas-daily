@@ -147,8 +147,9 @@ test('a new child can start each open track right away', () => {
   for (const id of ['earth-space', 'weather', 'volcanoes', 'where-from', 'landmarks'] as const) {
     assert.equal(trackLock(e, id), null, id)
     const steps = buildTrackSession(e, id)
-    assert.equal(steps.length, 4, id)
-    assert.equal(steps[0].kind, 'teach', id)
+    assert.ok(steps.length >= 4 && steps.length <= 12, id)
+    // Teach a little, try it, teach a little more, try it.
+    steps.forEach((s, i) => assert.equal(s.kind, i % 2 ? 'ask' : 'teach', id))
   }
 })
 

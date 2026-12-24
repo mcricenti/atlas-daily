@@ -9,13 +9,16 @@ import { getFact } from '../data/curriculum'
 import { flagUrl } from '../data/flags'
 import { getTrack, type TrackId } from '../data/tracks'
 import { SIM_FOR_CARD } from '../data/tracks/sims'
+import { answerFirstMode, needsChoices, openPrompt, type AnswerFirstMode, type HowAnswered } from '../lib/answerFirst'
 import { checkTyped } from '../lib/answers'
+import { noteAsked } from '../lib/fresh'
 import { canSpeak, loadVoicePref, pronounce, speakLines, spokenChoices, stopSpeech } from '../lib/narrator'
 import { playCorrect, playFanfare, playWrong } from '../lib/sfx'
 import { answerCard, type Grade } from '../lib/srs'
 import { ensureCard, logAnswer, readAloudOn, type Explorer } from '../lib/storage'
-import { buildTrackSession, trackRetry, type TrackStep } from '../lib/tracks'
+import { askedKey, buildTrackSession, trackRetry, type TrackStep } from '../lib/tracks'
 import { loadPhoto, type PlacePhoto } from '../lib/placePhoto'
+import { AnswerFirst, FirstTryNote, type FirstTry } from './AnswerFirst'
 import { Confetti } from './Confetti'
 import { LandmarkStage } from './LandmarkStage'
 import { PhotoPanel } from './PhotoPanel'
@@ -74,21 +77,23 @@ export function TrackPlayer({ explorer, track, onUpdate, onExit }: Props) {
 
   function onTeachDone() {
     const next = cloneExplorer(working)
-    markMet(next, step.item.id)
+    // A card is met once all its small steps are done, so leaving halfway teaches it again.
+    if (!step.more) markMet(next, step.item.id)
     setWorking(next)
     onUpdate(next)
     advance(next)
   }
 
-  function onAnswer(ok: boolean) {
+  function onAnswer(ok: boolean, how: HowAnswered) {
     const next = cloneExplorer(working)
-    markMet(next, step.item.id)
-    const card = next.cards[step.item.id]
+    if (!step.more) markMet(next, step.item.id)
+    const card = ensureCard(next, step.item.id)
     const elapsed = startRef.current ? Date.now() - startRef.current : 99999
     const fast = ok && !step.retry && step.tier >= 2 && elapsed < 5000
-    const grade: Grade = !ok ? 0 : step.retry ? 1 : fast ? 3 : 2
+    // Picked from the choices after "I'm not sure": right, but not remembered yet.
+    const grade: Grade = !ok ? 0 : step.retry || how === 'unsure' ? 1 : fast ? 3 : 2
     // Same rule as places: only a due card's first answer of the day moves it.
-    next.cards[step.item.id] = answerCard({ ...card }, grade)
+    next.cards[step.item.id] = noteAsked(answerCard({ ...card }, grade), askedKey(step.question!))
     next.totalAnswered += 1
     if (ok) next.totalCorrect += 1
     next.log = logAnswer(next, { t: Date.now(), f: step.item.id, ok, q: `track:${track}` })
@@ -99,7 +104,7 @@ export function TrackPlayer({ explorer, track, onUpdate, onExit }: Props) {
 
     if (!ok && !step.retry && !retried.has(step.item.id) && retried.size < MAX_RETRIES) {
       retried.add(step.item.id)
-      const retry = trackRetry(step.item, next)
+      const retry = trackRetry(step.item, next, step)
       setSteps((s) => {
         const at = Math.min(index + 3, s.length)
         return [...s.slice(0, at), retry, ...s.slice(at)]
@@ -204,6 +209,7 @@ export function TrackPlayer({ explorer, track, onUpdate, onExit }: Props) {
               step={step}
               cheer={CHEERS[index % CHEERS.length]}
               readAloud={readAloud}
+              answerFirst={answerFirstMode(working.track)}
               onAnswer={onAnswer}
               onNext={() => advance(working)}
             />
@@ -228,9 +234,13 @@ function TeachCard({
   onDone: () => void
 }) {
   const teach = step.item.teach!
-  const sim = SIM_FOR_CARD[step.item.id]
+  // One small step of the card: the lines for this idea, with the simulation where it fits.
+  const lines = teach.lines.slice(step.part?.from ?? 0, step.part?.to)
+  const firstPart = !step.part?.from
+  const sim = step.part && !step.part.sim ? undefined : SIM_FOR_CARD[step.item.id]
+  const [won, setWon] = useState(false)
   // The lesson first, then what to try in the simulation.
-  const spoken = sim ? [...teach.lines, sim.goal] : teach.lines
+  const spoken = sim ? [...lines, sim.goal] : lines
   const key = spoken.join('|')
   useEffect(() => {
     if (!narrate || !canSpeak()) return
@@ -240,7 +250,7 @@ function TeachCard({
     <div>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-ocean-700">New · {trackTitle}</p>
+          <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-ocean-700">{step.label} · {trackTitle}</p>
           <h2 className="mt-2 font-display text-2xl text-ocean-950 sm:text-3xl">{step.item.title}</h2>
         </div>
         {canSpeak() && (
@@ -254,13 +264,13 @@ function TeachCard({
           </button>
         )}
       </div>
-      {teach.visual?.type === 'world' && step.item.track === 'landmarks' ? (
+      {teach.visual?.type === 'world' && step.item.track === 'landmarks' && firstPart ? (
         <LandmarkStage id={step.item.id} title={step.item.title} visual={teach.visual} />
       ) : (
         teach.visual && (!sim || sim.keepPicture) && <TrackVisual visual={teach.visual} />
       )}
       <div className="mt-5 space-y-2">
-        {teach.lines.map((line) => (
+        {lines.map((line) => (
           <p key={line} className="text-lg font-semibold leading-snug text-ocean-900">
             {line}
           </p>
@@ -271,6 +281,7 @@ function TeachCard({
           use={sim}
           explorer={explorer}
           narrate={narrate}
+          onWon={() => setWon(true)}
           fallback={teach.visual && !sim.keepPicture ? <TrackVisual visual={teach.visual} /> : null}
         />
       )}
@@ -283,7 +294,7 @@ function TeachCard({
         className="mt-6 w-full rounded-2xl bg-[#0b3d4a] py-3.5 text-lg font-extrabold text-[#f3efe6] shadow-md"
         style={{ touchAction: 'manipulation' }}
       >
-        Got it — let’s practice!
+        {won ? 'One question from memory →' : 'Got it — let’s try it!'}
       </button>
     </div>
   )
@@ -291,23 +302,27 @@ function TeachCard({
 
 type Feedback = 'correct' | 'close' | 'wrong' | null
 
-function TrackQuestionView({
+export function TrackQuestionView({
   step,
   cheer,
   readAloud,
+  answerFirst,
   onAnswer,
   onNext,
 }: {
   step: TrackStep
   cheer: string
   readAloud: boolean
-  onAnswer: (ok: boolean) => void
+  /** Say or type the answer before the choices show */
+  answerFirst: AnswerFirstMode
+  onAnswer: (ok: boolean, how: HowAnswered) => void
   onNext: () => void
 }) {
   const q = step.question!
   const [feedback, setFeedback] = useState<Feedback>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const [typed, setTyped] = useState('')
+  const [first, setFirst] = useState<FirstTry | null>(null)
   // Landmarks have a photo. It only shows after the answer, so it can't give it away.
   const [photo, setPhoto] = useState<PlacePhoto | null>(null)
   useEffect(() => {
@@ -322,12 +337,26 @@ function TrackQuestionView({
     nextRef.current = onNext
   })
 
-  // The question, then (for word choices) each choice, so a child who can't read yet can answer.
-  const spoken = q.choices?.length && !q.flagChoices ? [q.prompt, ...spokenChoices(q.choices)] : [q.prompt]
-  const spokenKey = spoken.join('|')
+  // Questions with choices are answered out loud (or typed) first; then the choices show.
+  const waiting = Boolean(q.choices?.length) && (q.flagChoices || !needsChoices(q.prompt)) && !first && !feedback
+  const prompt = waiting ? openPrompt(q.prompt) : q.prompt
+  const wordChoices = q.choices && !q.flagChoices ? q.choices : null
+  const spoken = waiting || !wordChoices ? [prompt] : [q.prompt, ...spokenChoices(wordChoices)]
+  // After the first try the question has been heard, so only its choices are read.
+  const auto =
+    first && wordChoices
+      ? spokenChoices(wordChoices)
+      : first
+        ? ['Now find the one you pictured!']
+        : waiting && answerFirst === 'say'
+          ? [prompt, q.flagChoices ? 'Picture it in your head!' : 'Say your answer out loud!']
+          : spoken
+  const spokenKey = auto.join('|')
   useEffect(() => {
-    if (!readAloud || !canSpeak()) return
+    if (!readAloud || !canSpeak() || feedback) return
     return speakLines(spokenKey.split('|'))
+    // The answer itself starts nothing new to read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step.id, spokenKey, readAloud])
 
   useEffect(() => {
@@ -341,7 +370,7 @@ function TrackQuestionView({
     setFeedback(ok ? (close ? 'close' : 'correct') : 'wrong')
     if (ok) playCorrect()
     else playWrong()
-    onAnswer(ok)
+    onAnswer(ok, first?.how ?? 'recalled')
   }
 
   // With a map on screen the photo takes its place, so it's never below the fold.
@@ -355,7 +384,7 @@ function TrackQuestionView({
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-ocean-700">{step.label}</p>
-          <h2 className="mt-2 font-display text-2xl text-ocean-950 sm:text-3xl">{q.prompt}</h2>
+          <h2 className="mt-2 font-display text-2xl text-ocean-950 sm:text-3xl">{prompt}</h2>
         </div>
         {speakable && (
           <button
@@ -380,8 +409,20 @@ function TrackQuestionView({
         </div>
       )}
 
-      {q.choices && q.flagChoices && (
-        <div className={`mt-6 grid gap-3 ${q.choices.length > 4 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      {waiting && q.choices && (
+        <AnswerFirst
+          mode={answerFirst}
+          answers={[q.answer, ...(q.alsoRight ?? [])]}
+          wrong={q.choices.filter((c) => c !== q.answer)}
+          picture={q.flagChoices}
+          onRight={(close) => answer(true, close && !q.alsoRight)}
+          onReady={setFirst}
+        />
+      )}
+      {first && !feedback && <FirstTryNote first={first} picture={q.flagChoices} />}
+
+      {q.choices && q.flagChoices && !waiting && (
+        <div className={`mt-4 grid gap-3 ${q.choices.length > 4 ? 'grid-cols-3' : 'grid-cols-2'}`}>
           {q.choices.map((id) => {
             const isRight = id === q.answer
             const mine = picked === id
@@ -408,9 +449,9 @@ function TrackQuestionView({
         </div>
       )}
 
-      {q.choices && !q.flagChoices && (
-        <div className="mt-6 grid gap-3">
-          {q.choices.map((choice) => {
+      {wordChoices && !waiting && (first || !right) && (
+        <div className="mt-4 grid gap-3">
+          {wordChoices.map((choice) => {
             const isRight = choice === q.answer
             const mine = picked === choice
             const showRight = feedback && isRight
@@ -492,7 +533,7 @@ function TrackQuestionView({
         {right && (
           <div className="animate-pop text-center">
             <p className="text-lg font-extrabold text-moss">
-              {feedback === 'close' ? `Close enough! It’s spelled ${q.answer}.` : cheer}
+              {feedback === 'close' ? `Close enough! It’s spelled ${q.answer}.` : first || q.typed || q.alsoRight || !wordChoices ? cheer : `${cheer} ${upperFirst(q.answer)}.`}
             </p>
             {q.explain && <p className="mt-1 font-semibold text-ocean-800">{q.explain}</p>}
             {photo && !photoOnMap && <AnswerPhoto photo={photo} />}
