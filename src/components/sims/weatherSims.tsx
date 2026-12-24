@@ -23,7 +23,7 @@ import {
 } from '../../lib/sims'
 import { playRumble, playTap } from '../../lib/sfx'
 import { useAtlas } from '../games/gameKit'
-import { Btn, Grip, HoldBtn, INK, LAND, MapUnder, NO_SCROLL, Now, Pic, SEA, Slide, Stage, SunPic, Txt, useDrag, useFrames, useOnce, type SimProps } from './kit'
+import { Btn, CORAL, Grip, HoldBtn, INK, LAND, MapUnder, NO_SCROLL, Now, Pic, SEA, Slide, Stage, SunPic, Txt, useDrag, useFrames, useOnce, type SimProps } from './kit'
 
 type Spec<K extends SimSpec['sim']> = { spec: Extract<SimSpec, { sim: K }> }
 
@@ -239,7 +239,7 @@ export function WaterSim({ spec, onWin, say }: SimProps & Spec<'water'>) {
             const x = 22 + ((i * 47) % 130) + Math.sin(k * 9 + i) * 5 + k * k * 90
             return <circle key={i} cx={x} cy={184 - k * 122} r={4.5 - k * 2} fill="#7fbdf5" opacity={1 - k * 0.5} />
           })}
-          <g transform={`translate(${246} ${54}) scale(${0.45 + cloud * 0.75})`} fill={`rgb(${grey},${grey},${Math.min(255, grey + 8)})`}>
+          <g transform={`translate(246 68) scale(${0.45 + cloud * 0.75})`} fill={`rgb(${grey},${grey},${Math.min(255, grey + 8)})`}>
             <ellipse cx="0" cy="8" rx="72" ry="24" />
             <circle cx="-34" cy="-6" r="24" /><circle cx="2" cy="-18" r="32" /><circle cx="38" cy="-4" r="24" />
           </g>
@@ -247,7 +247,7 @@ export function WaterSim({ spec, onWin, say }: SimProps & Spec<'water'>) {
             Array.from({ length: 26 }, (_, i) => {
               const k = (time * (cold ? 0.45 : 1.15) + ((i * 7) % 26) / 26) % 1
               const x = 176 + ((i * 53) % 148) + (cold ? Math.sin(time * 2 + i) * 6 : 0)
-              const y = 78 + k * 108
+              const y = 88 + k * 98
               return cold ? (
                 <Pic key={i} x={x} y={y} size={13}>❄️</Pic>
               ) : (
@@ -312,9 +312,9 @@ export function ClimbSim({ onWin }: SimProps) {
             <Pic key={String(e)} x={px as number} y={py as number} size={20}>{e}</Pic>
           ))}
           <path d="M252,50 L272,56 L292,50 L300,68 L284,62 L272,72 L258,62 L240,66 Z" fill="#fff" />
-          <Pic x={x - 8} y={y - 15} size={32} flip>🧗</Pic>
-          <Pic x={x - 24} y={y - 36} size={18}>{zone.wear}</Pic>
-          <Grip x={x - 6} y={y - 14} r={24} hint={!touched} />
+          <Pic x={x} y={y - 15} size={32} flip>🚶</Pic>
+          <Pic x={x + 20} y={y - 34} size={18}>{zone.wear}</Pic>
+          <Grip x={x} y={y - 14} r={24} hint={!touched} />
           <Thermometer x={368} y={34} h={140} level={(temp - 5) / 85} label={`${temp}°`} />
           {temp < 32 && <Pic x={336} y={150} size={26}>🥶</Pic>}
         </svg>
@@ -343,15 +343,18 @@ export function ThunderSim({ onWin, still }: SimProps) {
   }, [since, wait, miles, win])
   const sx = 80 + miles * 130
   const flash = since !== null && since < 0.35
-  const front = since === null ? 0 : (since / wait) * (sx - 52)
+  const front = since === null ? 0 : (since / wait) * (sx - 80)
   return (
     <div>
       <Stage>
         <svg viewBox="0 0 400 220" className="w-full" role="img" aria-label="A storm and a house. Sound travels from the storm to the house.">
           <rect width="400" height="220" fill={flash && !still ? '#dfe6ff' : '#55637a'} />
           <rect y="180" width="400" height="40" fill="#4c7a55" />
-          <Pic x={52} y={164} size={46}>🏠</Pic>
-          <Pic x={86} y={172} size={26}>{heard !== null && !going ? '🙉' : '🧒'}</Pic>
+          {/* Indoors, at the window: the safe place to count from */}
+          <path d="M14,182 V132 H78 V182 Z" fill="#f3d9a4" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M6,134 L46,102 L86,134 Z" fill={CORAL} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+          <rect x="25" y="138" width="42" height="34" rx="4" fill="#ffe9a8" stroke={INK} strokeWidth="2.5" />
+          <Pic x={46} y={156} size={27}>{heard !== null && !going ? '🙉' : '🧒'}</Pic>
           <ellipse cx={sx} cy={52} rx="48" ry="20" fill="#2c3547" />
           <circle cx={sx - 18} cy={40} r="20" fill="#2c3547" /><circle cx={sx + 14} cy={34} r="25" fill="#2c3547" />
           {since !== null && since < 0.6 && <path d={`M${sx + 4},66 L${sx - 16},116 H${sx} L${sx - 12},178 L${sx + 24},102 H${sx + 8} L${sx + 22},66 Z`} fill="#ffe45c" stroke="#fff" strokeWidth="2" />}
@@ -365,8 +368,8 @@ export function ThunderSim({ onWin, still }: SimProps) {
             </g>
           )}
           {heard !== null && !going && <Txt x={140} y={118} size={34} color="#ffe45c" halo="#2c3547">BOOM!</Txt>}
-          <line x1="70" x2={sx} y1="200" y2="200" stroke="#fff" strokeWidth="3" />
-          <Txt x={(70 + sx) / 2} y={216} size={14} color="#fff" halo="#2f5a3a">{miles === 1 ? '1 mile' : `${miles.toFixed(1).replace('.0', '')} miles`}</Txt>
+          <line x1="80" x2={sx} y1="200" y2="200" stroke="#fff" strokeWidth="3" />
+          <Txt x={(80 + sx) / 2} y={216} size={14} color="#fff" halo="#2f5a3a">{miles === 1 ? '1 mile' : `${miles.toFixed(1).replace('.0', '')} miles`}</Txt>
         </svg>
       </Stage>
       <Slide label="How far away the storm is" value={miles} max={2} onChange={(v) => !going && setMiles(Math.max(0.2, Math.round(v * 5) / 5))} from="🏠" to="⛈️" />
@@ -427,9 +430,9 @@ export function HurricaneSim({ onWin }: SimProps) {
   return (
     <div>
       <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-[#2f7fb0]">
-        <MapUnder atlas={atlas} camera={cam} sea={<rect x={0} y={warmTop} width={960} height={600} fill="#f0925f" opacity="0.75" />} />
+        <MapUnder atlas={atlas} camera={cam} sea={<rect x={0} y={warmTop} width={960} height={600} fill="#2ab5b0" />} />
         <svg ref={drag.ref} {...drag.on} viewBox={cameraToViewBox(cam)} className="absolute inset-0 h-full w-full cursor-grab" style={NO_SCROLL} role="img" aria-label="The Atlantic Ocean with a storm. Drag the storm.">
-          <Txt x={atlas.project(-48, 0)![0]} y={atlas.project(0, 24)![1]} size={13 * k} color="#fff" halo="#a34f22aa">Warm water</Txt>
+          <Txt x={atlas.project(-48, 0)![0]} y={atlas.project(0, 24)![1]} size={13 * k} color="#fff" halo="#0f6b68aa">Warm water</Txt>
           <Txt x={atlas.project(-40, 0)![0]} y={atlas.project(0, 39)![1]} size={13 * k} color="#fff" halo="#134e74aa">Cool water</Txt>
           <g transform={`translate(${x} ${y}) rotate(${turn})`} opacity={0.35 + Math.min(power, 1.5) * 0.42}>
             {[0, 120, 240].map((a) => (

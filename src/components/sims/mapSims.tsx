@@ -97,10 +97,11 @@ export function CompassSim({ spec, onWin, say }: SimProps & Spec<'compass'>) {
               <circle key={i} cx={(i % CELLS) * s + 17} cy={Math.floor(i / CELLS) * s + 17} r="2.5" fill="#5f7f45" opacity="0.5" />
             ))}
             {DECOR.filter(([x, y]) => !(x === chest[0] && y === chest[1])).map(([x, y, e]) => <Pic key={`${x}${y}`} x={x * s + 17} y={y * s + 17} size={21}>{e}</Pic>)}
-            <Pic x={chest[0] * s + 17} y={chest[1] * s + 17} size={28}>{open ? '👑' : '❌'}</Pic>
+            {!open && <Pic x={chest[0] * s + 17} y={chest[1] * s + 17} size={28}>❌</Pic>}
             <g style={{ transform: `translate(${me[0] * s + 17}px, ${me[1] * s + 13}px)`, transition: 'transform 0.25s' }}>
               <circle cy="5" r="16" fill="#fff" opacity="0.85" />
               <Pic x={0} y={4} size={26}>🧒</Pic>
+              {open && <Pic x={0} y={-12} size={22}>👑</Pic>}
             </g>
           </svg>
         </Stage>
@@ -185,7 +186,7 @@ export function MapMakerSim({ spec, onWin }: SimProps & Spec<'map-maker'>) {
               }}
               className={`flex aspect-[5/4] items-center justify-center rounded-lg ${real ? 'bg-[#9fd488]' : 'bg-[#e8f0d8]'}`}
             >
-              {t && (real ? <span className="text-3xl sm:text-4xl">{REAL[t]}</span> : <svg viewBox="-16 -13 32 26" className="h-full w-full"><SymbolIcon symbol={t} x={0} y={0} size={1.1} /></svg>)}
+              {t && (real ? <span className="text-4xl sm:text-5xl">{REAL[t]}</span> : <svg viewBox="-16 -13 32 26" className="h-full w-full"><SymbolIcon symbol={t} x={0} y={0} size={1.1} /></svg>)}
             </button>
           )
         })}
@@ -365,7 +366,7 @@ export function RideSim({ spec, onWin, say }: SimProps & Spec<'ride'>) {
           })}
           <Pic x={end[0]} y={end[1]} size={20 * k}>🏁</Pic>
           <circle cx={x} cy={y} r={15 * k} fill="#fff" stroke={CORAL} strokeWidth={3 * k} />
-          <Pic x={x} y={y} size={18 * k}>{river ? '⛵' : '🥾'}</Pic>
+          <Pic x={x} y={y} size={18 * k}>{river ? '⛵' : '🚶'}</Pic>
           <Grip x={x} y={y} r={24 * k} hint={!touched} />
         </svg>
       </div>
@@ -482,7 +483,7 @@ export function RainShadowSim({ onWin }: SimProps) {
             const climb = Math.max(0, 1 - Math.abs(x - 215) / 90)
             const y = Math.min(62, 62 - Math.max(0, 70 - (peak - 30)) * climb)
             const size = x < 150 ? 1 : x < 240 ? 1 - blocked * ((x - 150) / 90) * 0.95 : 1 - blocked * 0.95
-            const wet = (x > 110 && x < 226 && shadow.front > 0.5) || (x > 250 && x < 400 && size > 0.6)
+            const wet = (x > 110 && x < 226) || (x > 250 && x < 400 && size > 0.6)
             if (size < 0.08) return null
             return (
               <g key={i}>
@@ -542,12 +543,12 @@ export function BiomeSim({ spec, onWin }: SimProps & Spec<'biome'>) {
     <div>
       <div className="relative h-52 overflow-hidden rounded-2xl transition-colors duration-500 sm:h-60" style={{ background: `linear-gradient(${look.sky} 0 58%, ${look.ground} 58% 100%)` }} role="img" aria-label={`You made: ${look.name}`}>
         <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden>
-          <SunPic x={52} y={42} r={8 + heat / 5.5} />
-          {rain > 12 && <g fill={rain > 55 ? '#9fb0bf' : '#fff'} transform={`translate(270 34) scale(${0.5 + rain / 125})`}><ellipse rx="62" ry="17" cy="8" /><circle cx="-24" r="20" /><circle cx="12" cy="-8" r="26" /></g>}
+          <SunPic x={56} y={64} r={8 + heat / 5.5} />
+          {rain > 12 && <g fill={rain > 55 ? '#9fb0bf' : '#fff'} transform={`translate(270 68) scale(${0.45 + rain / 150})`}><ellipse rx="62" ry="17" cy="8" /><circle cx="-24" r="20" /><circle cx="12" cy="-8" r="26" /></g>}
           {rain > 20 && Array.from({ length: drops }, (_, i) => {
             const f = (time * (cold ? 0.35 : 1) + ((i * 7) % 20) / 20) % 1
             const x = 190 + ((i * 47) % 170)
-            const y = 56 + f * 100
+            const y = 84 + f * 84
             return cold ? <circle key={i} cx={x + Math.sin(f * 9) * 5} cy={y} r="3.4" fill="#fff" stroke="#b7cbdc" /> : <line key={i} x1={x} x2={x - 3} y1={y} y2={y + 11} stroke={SEA} strokeWidth="3" strokeLinecap="round" />
           })}
         </svg>
@@ -567,33 +568,80 @@ export function BiomeSim({ spec, onWin }: SimProps & Spec<'biome'>) {
 const LW = 48
 const LH = 30
 
-function landColor(h: number): string {
-  if (h > 0.86) return '#ffffff'
-  if (h > 0.7) return '#a48a78'
-  if (h > 0.54) return '#b9a26c'
-  if (h > 0.4) return '#8fbf6a'
-  if (h > 0.26) return '#a9d383'
-  return '#d6dd9a'
+/** Low land is sandy, then green, then brown rock, then snow. */
+const LAND_COLORS: [number, [number, number, number]][] = [
+  [SEA_LEVEL, [226, 222, 160]],
+  [0.24, [178, 215, 140]],
+  [0.42, [138, 190, 104]],
+  [0.58, [178, 162, 110]],
+  [0.74, [158, 132, 114]],
+  [0.86, [255, 255, 255]],
+]
+const SEA_RGB = [63, 143, 208]
+/** How many dots each square of land is painted with, each way */
+const FINE = 5
+
+function landColor(h: number, out: number[]) {
+  let i = 1
+  while (i < LAND_COLORS.length - 1 && h > LAND_COLORS[i][0]) i++
+  const [h0, a] = LAND_COLORS[i - 1]
+  const [h1, b] = LAND_COLORS[i]
+  const t = clamp((h - h0) / (h1 - h0), 0, 1)
+  for (let c = 0; c < 3; c++) out[c] = a[c] + (b[c] - a[c]) * t
+}
+
+/** The hills and the sea, painted softly between the squares. */
+function paintLand(land: Land): HTMLCanvasElement {
+  const w = LW * FINE
+  const h = LH * FINE
+  const high = new Float32Array(w * h)
+  for (let y = 0; y < h; y++) {
+    const gy = clamp((y + 0.5) / FINE - 0.5, 0, LH - 1)
+    const y0 = Math.min(LH - 2, Math.floor(gy))
+    const fy = gy - y0
+    for (let x = 0; x < w; x++) {
+      const gx = clamp((x + 0.5) / FINE - 0.5, 0, LW - 1)
+      const x0 = Math.min(LW - 2, Math.floor(gx))
+      const fx = gx - x0
+      const i = y0 * LW + x0
+      const top = land.height[i] * (1 - fx) + land.height[i + 1] * fx
+      const low = land.height[i + LW] * (1 - fx) + land.height[i + LW + 1] * fx
+      high[y * w + x] = top * (1 - fy) + low * fy
+    }
+  }
+  const small = document.createElement('canvas')
+  small.width = w
+  small.height = h
+  const ctx = small.getContext('2d')!
+  const img = ctx.createImageData(w, h)
+  const rgb = [0, 0, 0]
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      const e = high[i]
+      let light = 0
+      if (e > SEA_LEVEL) {
+        landColor(e, rgb)
+        // Light from the top left makes hills stand up.
+        light = clamp((e - high[Math.max(0, y - FINE) * w + Math.max(0, x - FINE)]) * 4, -0.5, 0.45)
+      }
+      for (let c = 0; c < 3; c++) {
+        const v = e > SEA_LEVEL ? rgb[c] : SEA_RGB[c]
+        img.data[i * 4 + c] = light > 0 ? v + (255 - v) * light : v * (1 + light)
+      }
+      img.data[i * 4 + 3] = 255
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+  return small
 }
 
 /** The hills, lakes and rivers. Only drawn again when the land changes. */
 function drawLand(ctx: CanvasRenderingContext2D, w: number, h: number, land: Land, water: Water) {
   const cw = w / LW
   const ch = h / LH
-  for (let y = 0; y < LH; y++) {
-    for (let x = 0; x < LW; x++) {
-      const i = y * LW + x
-      const e = land.height[i]
-      ctx.fillStyle = e <= SEA_LEVEL ? '#3f8fd0' : landColor(e)
-      ctx.fillRect(x * cw, y * ch, cw + 1, ch + 1)
-      // Light from the top left makes hills stand up.
-      if (e > SEA_LEVEL && x > 0 && y > 0) {
-        const slope = e - land.height[i - LW - 1]
-        ctx.fillStyle = slope > 0 ? `rgba(255,255,255,${Math.min(0.5, slope * 4)})` : `rgba(40,25,10,${Math.min(0.5, -slope * 4)})`
-        ctx.fillRect(x * cw, y * ch, cw + 1, ch + 1)
-      }
-    }
-  }
+  ctx.imageSmoothingEnabled = true
+  ctx.drawImage(paintLand(land), 0, 0, w, h)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   const at = (i: number): [number, number] => [((i % LW) + 0.5) * cw, (Math.floor(i / LW) + 0.5) * ch]
@@ -607,15 +655,27 @@ function drawLand(ctx: CanvasRenderingContext2D, w: number, h: number, land: Lan
     }
   }
   ctx.strokeStyle = '#2f7fd6'
+  const wet = (i: number) => water.to[i] >= 0 && water.flow[i] >= 9 && land.height[i] > SEA_LEVEL
+  const fed = new Uint8Array(LW * LH)
+  for (let i = 0; i < LW * LH; i++) if (wet(i)) fed[water.to[i]] = 1
   for (let i = 0; i < LW * LH; i++) {
+    if (!wet(i)) continue
     const to = water.to[i]
-    if (to < 0 || water.flow[i] < 9 || land.height[i] <= SEA_LEVEL) continue
     const [x, y] = at(i)
     const [tx, ty] = at(to)
+    const mid: [number, number] = [(x + tx) / 2, (y + ty) / 2]
     ctx.lineWidth = Math.min(cw * 1.1, 1.4 + Math.sqrt(water.flow[i]) * 0.36)
     ctx.beginPath()
-    ctx.moveTo(x, y)
-    ctx.lineTo(tx, ty)
+    if (!fed[i]) {
+      ctx.moveTo(x, y)
+      ctx.lineTo(...mid)
+    }
+    ctx.moveTo(...mid)
+    // Round each corner, so rivers bend instead of zigzag.
+    if (wet(to)) {
+      const [nx, ny] = at(water.to[to])
+      ctx.quadraticCurveTo(tx, ty, (tx + nx) / 2, (ty + ny) / 2)
+    } else ctx.lineTo(tx, ty)
     ctx.stroke()
   }
 }

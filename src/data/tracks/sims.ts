@@ -388,7 +388,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
 
   // ── Where things come from ─────────────────────────────────────
   'wf-chocolate': trip(
-    'Drag the ship from the cacao farm to your store. Watch the beans turn into chocolate!',
+    'Drag along the line from the cacao farm to your store. Watch the beans turn into chocolate!',
     'From a cacao tree in West Africa to a chocolate bar at your store!',
     [
       { at: [-5.5, 7.5], icon: '🌳', text: 'Cacao pods grow on trees in Ivory Coast' },
@@ -397,7 +397,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
     ],
   ),
   'wf-vanilla': trip(
-    'Drag the ship from Madagascar to your store. What will the vanilla turn into?',
+    'Drag along the line from Madagascar to your store. What will the vanilla turn into?',
     'From an orchid on Madagascar to your ice cream!',
     [
       { at: [47, -19], icon: '🌸', text: 'Vanilla pods grow on an orchid in Madagascar' },
@@ -407,7 +407,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
     [-130, 60, 70, -40],
   ),
   'wf-maple': trip(
-    'Drag the truck from the maple trees to your store.',
+    'Drag along the line from the maple trees to your store.',
     'From a maple tree to your pancakes!',
     [
       { at: [-72.6, 44.3], icon: '🍁', text: 'Sap drips from maple trees in Vermont' },
@@ -417,7 +417,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
     [-100, 52, -62, 32],
   ),
   'wf-banana': trip(
-    'Drag the ship north. Watch the bananas get ripe on the way!',
+    'Drag along the line, north to your store. Watch the bananas get ripe on the way!',
     'Picked green, and ripe by the time they reach your store!',
     [
       { at: [-90.5, 15.5], icon: '🌴', text: 'Bananas are picked green in Guatemala' },
@@ -427,7 +427,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
     [-120, 45, -60, -10],
   ),
   'wf-oranges': trip(
-    'Drag the ship from the orange trees in Brazil to your store.',
+    'Drag along the line from the orange trees in Brazil to your store.',
     'Much of the world’s orange juice starts in Brazil!',
     [
       { at: [-48, -21], icon: '🍊', text: 'Oranges grow on trees in sunny Brazil' },
@@ -436,7 +436,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
     ],
   ),
   'wf-avocado': trip(
-    'Drag the truck from the avocado trees in Mexico to your store.',
+    'Drag along the line from the avocado trees in Mexico to your store.',
     'Just across the border, from Mexico to your store!',
     [
       { at: [-102, 19.5], icon: '🌳', text: 'Avocados grow on trees in Mexico' },
@@ -456,7 +456,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
     [92, 48, 134, 18],
   ),
   'wf-coffee': trip(
-    'Drag the ship from Brazil. Watch the red berries turn into coffee!',
+    'Drag along the line from Brazil. Watch the red berries turn into coffee!',
     'From a little red berry in Brazil to a grown-up’s cup!',
     [
       { at: [-45, -19], icon: '🍒', text: 'Coffee berries grow in Brazil' },
@@ -465,7 +465,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
     ],
   ),
   'wf-tea': trip(
-    'Drag the ship from the tea fields in China to the United Kingdom.',
+    'Drag along the line from the tea fields in China to the United Kingdom.',
     'From leaves in China to a cup of tea in the United Kingdom!',
     [
       { at: [118, 28], icon: '🌿', text: 'Tea leaves are picked in China' },
@@ -475,7 +475,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
     [-25, 65, 135, -15],
   ),
   'wf-tshirt': trip(
-    'Drag the ship from the cotton field to the factory, then to your store.',
+    'Drag along the line from the cotton field to the factory, then to your store.',
     'Your T-shirt may have traveled halfway around the world!',
     [
       { at: [78, 21], icon: '☁️', text: 'Fluffy cotton grows in India' },
@@ -486,7 +486,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
     PACIFIC,
   ),
   'wf-wool': trip(
-    'Drag the ship from the sheep farm in Australia to your store.',
+    'Drag along the line from the sheep farm in Australia to your store.',
     'From a sheep’s haircut to your warm sweater!',
     [
       { at: [147, -33], icon: '🐑', text: 'Sheep get a haircut in Australia' },
@@ -497,7 +497,7 @@ export const SIM_FOR_CARD: Record<string, SimUse> = {
     PACIFIC,
   ),
   'wf-phone': trip(
-    'Drag the ship from the mine, to the factory, to your store.',
+    'Drag along the line from the mine, to the factory, to your store.',
     'A phone is made of parts from all over the world!',
     [
       { at: [-69, -23], icon: '⛏️', text: 'Metals are dug out of mines in Chile' },

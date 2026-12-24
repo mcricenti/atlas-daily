@@ -37,7 +37,7 @@ export function DrillSim({ onWin }: SimProps) {
   return (
     <div>
       <Stage className="bg-[#bfe6ff]">
-        <svg ref={drag.ref} {...drag.on} viewBox="0 0 400 330" className="mx-auto max-h-80 w-full cursor-grab" style={NO_SCROLL} role="img" aria-label="A slice through Earth. Drag the digger down.">
+        <svg ref={drag.ref} {...drag.on} viewBox="0 -28 400 358" className="mx-auto max-h-80 w-full cursor-grab" style={NO_SCROLL} role="img" aria-label="A slice through Earth. Drag the digger down.">
           <circle cx={cx} cy={cy} r={R} fill={LAND} />
           <circle cx={cx} cy={cy} r={R - 3} fill={LAYER.Crust.color} />
           <circle cx={cx} cy={cy} r={R - 7} fill={LAYER.Mantle.color} />
@@ -69,7 +69,7 @@ type PlateMode = 'apart' | 'together' | 'slide'
 const PLATE_TABS: { id: PlateMode; label: string }[] = [
   { id: 'apart', label: '⬅️➡️ Pull apart' },
   { id: 'together', label: '➡️⬅️ Push together' },
-  { id: 'slide', label: '⬆️⬇️ Slide past' },
+  { id: 'slide', label: '🔀 Slide past' },
 ]
 
 export function PlatesSim({ spec, onWin, still }: SimProps & Spec<'plates'>) {
@@ -144,8 +144,8 @@ function SidePlates({ mode, onDone }: { mode: 'apart' | 'together'; onDone: () =
           <path d={`M410,108 H${apart ? right : 200 + crumple}`} stroke={LAND} strokeWidth="9" />
           {!apart && pull > 3 && (
             <g strokeLinejoin="round" stroke="#4a2f17" strokeWidth="3">
-              <path d={`M${200 - crumple - 26},112 L${200 - crumple * 0.7},${108 - up * 0.5} L${200 - crumple * 0.25},${108 - up * 0.26} L200,${108 - up * 0.92} L${200 + crumple * 0.35},${108 - up * 0.34} L${200 + crumple * 0.75},${108 - up * 0.62} L${200 + crumple + 26},112 Z`} fill="#9c7458" />
-              {pull > 45 && <path d={`M${200 - crumple * 0.12},${108 - up * 0.68} L200,${108 - up * 0.92} L${200 + crumple * 0.14},${108 - up * 0.7} L${200 + crumple * 0.05},${108 - up * 0.74} Z`} fill="#fff" />}
+              <path d={`M${200 - crumple - 30},112 L${200 - crumple * 0.85},${108 - up * 0.58} L${200 - crumple * 0.55},${108 - up * 0.4} L200,${108 - up * 0.92} L${200 + crumple * 0.55},${108 - up * 0.42} L${200 + crumple * 0.9},${108 - up * 0.64} L${200 + crumple + 34},112 Z`} fill="#9c7458" />
+              {pull > 45 && <path d={`M${200 - crumple * 0.165},${108 - up * 0.764} L200,${108 - up * 0.92} L${200 + crumple * 0.165},${108 - up * 0.77} L${200 + crumple * 0.06},${108 - up * 0.72} L${200 - crumple * 0.04},${108 - up * 0.79} Z`} fill="#fff" />}
             </g>
           )}
           <Pic x={apart ? 60 - g * 0.5 : 60 + pull * 0.2} y={88} size={30}>🌲</Pic>
@@ -235,7 +235,7 @@ export function VolcanoSim({ spec, onWin, still }: SimProps & Spec<'volcano'>) {
     if (erupting) setBlow((b) => Math.max(0, b - dt))
     else setPush((p) => clamp(p + (down ? dt * 0.55 : -dt * 0.12), 0, 1))
   })
-  const most = island ? 6 : 5
+  const most = 5
   useEffect(() => {
     if (push < 1 || erupting) return
     setPush(0)
@@ -271,7 +271,6 @@ export function VolcanoSim({ spec, onWin, still }: SimProps & Spec<'volcano'>) {
             const w2 = 60 + h2 * 0.95
             return h2 > 10 ? <path key={i} d={`M${200 - w2},186 Q${200 - w2 * 0.42},${186 - h2 * 0.42} 186,${186 - h2} H214 Q${200 + w2 * 0.42},${186 - h2 * 0.42} ${200 + w2},186`} fill="none" stroke={strips[1]} strokeWidth="4" /> : null
           })}
-          {!island && <path d={`M${200 - w},186 Q${200 - w * 0.7},${186 - height * 0.2} ${200 - w * 0.55},${186 - height * 0.26} L${200 - w * 0.5},186 Z`} fill={LAND} opacity="0.7" />}
           <rect x="194" y={vent} width="12" height={210 - vent} fill={MAGMA} />
           {erupting && (
             <g>
@@ -295,7 +294,7 @@ export function VolcanoSim({ spec, onWin, still }: SimProps & Spec<'volcano'>) {
           {island && <Pic x={330} y={seaTop - 12 + Math.sin(time * 1.5) * 2} size={32}>⛵</Pic>}
           {island && above && !erupting && <Pic x={226} y={top + 8} size={26}>🌴</Pic>}
           {!island && <Pic x={44} y={166} size={34}>🌲</Pic>}
-          <Txt x={104} y={222} size={16} color="#fff" halo="#00000055">Magma</Txt>
+          <Txt x={58} y={222} size={16} color="#fff" halo="#00000055">Magma</Txt>
           {erupting && k > 0.3 && <Txt x={clamp(200 + w * 0.62 + 34, 0, 366)} y={186 - height * 0.4} size={17} color="#c1121f">Lava</Txt>}
           {island && <Txt x={46} y={seaTop + 18} size={13} color="#fff" halo="#1f5f8a">Sea</Txt>}
         </svg>
@@ -357,7 +356,7 @@ export function RingSim({ onWin, say }: SimProps) {
             return (
               <g key={v.name} transform={`translate(${q[0]} ${q[1]})`}>
                 <path d="M-22,16 L-7,-14 H7 L22,16 Z" fill={on ? CORAL : '#7b8794'} stroke="#fff" strokeWidth="3" strokeLinejoin="round" />
-                <Pic x={0} y={-22} size={on ? 34 : 22}>{on ? '🔥' : '💤'}</Pic>
+                {on ? <Pic x={0} y={-22} size={34}>🔥</Pic> : <Txt x={4} y={-20} size={20} color="#fff" halo="#0f5363">z z</Txt>}
               </g>
             )
           })}
@@ -462,10 +461,10 @@ export function TsunamiSim({ onWin }: SimProps) {
           <path d={`M0,${Math.min(level, sea < 118 ? 176 + (118 - sea) * 0.3 : level)} ${wavy ? `H${Math.max(0, sea - 46)} q22,-34 44,-18 q-12,2 2,18` : `H${sea}`} L${sea},${sea < 118 ? 176 + (118 - sea) * 0.27 : level} L${Math.min(sea, 118)},${sea < 118 ? 176 + (118 - sea) * 0.27 : 176} L60,192 L0,206 Z`} fill={SEA} opacity="0.88" />
           <Pic x={176} y={150} size={34}>🏖️</Pic>
           <Pic x={300} y={78} size={28}>🌳</Pic>
-          <Txt x={350} y={40} size={14}>High ground</Txt>
+          <Txt x={326} y={166} size={16} color="#fff" halo="#1f6b4a">⬆ High ground</Txt>
           <path d="M262,122 h26" stroke="#fff" strokeWidth="3" strokeDasharray="5 4" />
           <g>
-            <Pic x={x} y={HILL(x) - 17} size={36} flip>{result === 'wet' && running ? '🏊' : running && result === null ? '🏃' : result === 'safe' ? '🙌' : '🧒'}</Pic>
+            <Pic x={x} y={HILL(x) - 17} size={36} flip>{result === 'wet' && running ? '🏊' : running && result === null ? '🏃' : result === 'safe' ? '🙋' : '🧍'}</Pic>
           </g>
           <Grip x={x} y={HILL(x) - 17} r={26} hint={running && now < 2} />
         </svg>

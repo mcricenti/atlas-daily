@@ -218,7 +218,8 @@ export function SpinSim({ spec, explorer, onWin, still }: SimProps & Spec<'spin'
   const hour = wrap180(place[0] - sunLon)
   const high = sunHeight(place[0], place[1], sunLon, sunLat)
   const sunX = 200 - Math.sin((hour * Math.PI) / 180) * 165
-  const sunY = 92 - high * 0.95
+  // Below the horizon it drops fast, so no sun peeks out at night.
+  const sunY = high < 0 ? 96 - high * 2.4 : 96 - high * 0.95
   return (
     <div>
       <div className="grid gap-2">
@@ -387,6 +388,12 @@ export function YearSim({ spec, onWin, still }: SimProps & Spec<'year'>) {
 
 // ── Fly to a star ────────────────────────────────────────────────
 
+/** The same pretend-random spot every time, from 0 to 1. */
+const scatter = (i: number, seed: number) => {
+  const v = Math.sin((i + 1) * seed) * 43758.5453
+  return v - Math.floor(v)
+}
+
 export function StarSim({ onWin }: SimProps) {
   const [near, setNear] = useState(0)
   const [, win] = useOnce(onWin)
@@ -400,7 +407,7 @@ export function StarSim({ onWin }: SimProps) {
       <Stage className="bg-[#050d24]">
         <svg viewBox="0 0 400 220" className="w-full" role="img" aria-label="A star seen from a rocket">
           {Array.from({ length: 34 }, (_, i) => (
-            <circle key={i} cx={(i * 137) % 400} cy={(i * 71) % 220} r={0.8 + (i % 3) * 0.5} fill="#fff" opacity="0.75" />
+            <circle key={i} cx={scatter(i, 12.9) * 400} cy={scatter(i, 78.2) * 220} r={0.8 + (i % 3) * 0.5} fill="#fff" opacity="0.75" />
           ))}
           <circle cx="200" cy="105" r={r * 1.5} fill={ORANGE} opacity="0.25" />
           <circle cx="200" cy="105" r={r * 1.2} fill={ORANGE} opacity="0.4" />
@@ -446,7 +453,7 @@ export function MoonSim({ onWin, still }: SimProps) {
             {[50, 95, 141, 186].map((ry) => (
               <path key={ry} d={`M296,${ry} h-34 m8,-6 l-8,6 l8,6`} fill="none" stroke={SUN} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
             ))}
-            <Txt x={274} y={26} size={13} color={SUN} halo="#0a1a33">Sunlight</Txt>
+            <Txt x={262} y={26} size={13} color={SUN} halo="#0a1a33">Sunlight</Txt>
             <circle cx="128" cy="118" r="27" fill={SEA} />
             <ellipse cx="119" cy="109" rx="10" ry="8" fill={LAND} />
             <ellipse cx="137" cy="130" rx="9" ry="7" fill={LAND} />
@@ -562,7 +569,7 @@ const CITIES = [
 const US_ZONES = [
   { name: 'Pacific', off: -8, color: '#7ed6c1' },
   { name: 'Mountain', off: -7, color: '#ffd166' },
-  { name: 'Central', off: -6, color: '#f4a261' },
+  { name: 'Central', off: -6, color: '#8ecae6' },
   { name: 'Eastern', off: -5, color: '#e07a5f' },
 ] as const
 
@@ -651,7 +658,7 @@ export function ZonesSim({ spec, onWin }: SimProps & Spec<'zones'>) {
       {us && (
         <>
           <Slide label="Time in the Eastern time zone" value={wrapHour(utc - 5)} max={23.9} onChange={(v) => setUtc(v + 5)} from="🌙" to="🌙" />
-          <div className="text-center text-sm font-bold text-ocean-800">Gray states use two time zones</div>
+          <div className="text-center text-sm font-bold text-ocean-800">The pale states use more than one time zone. Alaska and Hawaii have their own.</div>
         </>
       )}
       <div className="mt-2 flex gap-1.5">
