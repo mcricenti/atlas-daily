@@ -149,7 +149,7 @@ function Compass({ arrow, letters }: { arrow?: Dir; letters: 'none' | 'cardinal'
 
 // ── Map-key symbols and the practice map ─────────────────────────
 
-function SymbolIcon({ symbol, x, y, size = 1 }: { symbol: KeySymbol; x: number; y: number; size?: number }) {
+export function SymbolIcon({ symbol, x, y, size = 1 }: { symbol: KeySymbol; x: number; y: number; size?: number }) {
   const t = `translate(${x} ${y}) scale(${size})`
   switch (symbol) {
     case 'mountain':

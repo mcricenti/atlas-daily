@@ -10,6 +10,7 @@ import { HeadToHead } from './components/HeadToHead'
 import { GrownUps } from './components/GrownUps'
 import { ExplorerShop } from './components/ExplorerShop'
 import { MapGames } from './components/MapGames'
+import { SimLab } from './components/sims/SimLab'
 import { TrackPlayer } from './components/TrackPlayer'
 import type { TrackId } from './data/tracks'
 import { markPlacementCleared } from './lib/storage'
@@ -29,6 +30,7 @@ type Screen =
   | 'shop'
   | 'grownups'
   | 'track'
+  | 'lab'
 
 function Shell() {
   const [screen, setScreenRaw] = useState<Screen>('home')
@@ -51,6 +53,7 @@ function Shell() {
       onOpenProgress={() => setScreen('progress')}
       onOpenAtlas={() => setScreen('atlas')}
       onOpenGames={() => setScreen('games')}
+      onOpenLab={() => setScreen('lab')}
       onStartBoss={() => setScreen('boss')}
       onOpenDuel={() => setScreen('duel')}
       onOpenShop={() => setScreen('shop')}
@@ -111,6 +114,7 @@ function Shell() {
           />
         </div>
       )}
+      {screen === 'lab' && active && <SimLab explorer={active} onBack={() => setScreen('home')} />}
       {screen === 'progress' && active && (
         <Progress
           onBack={() => setScreen('home')}

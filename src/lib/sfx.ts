@@ -107,3 +107,33 @@ export function playCoin() {
 export function playTap() {
   tone(420, 0, 0.04, 0.04, 'sine')
 }
+
+/** Thunder, a volcano or a quake: a low rumble that fades. */
+export function playRumble(seconds = 1.2, volume = 0.2) {
+  const c = getCtx()
+  if (!c) return
+  try {
+    const t0 = c.currentTime
+    const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * seconds), c.sampleRate)
+    const data = buffer.getChannelData(0)
+    // Brown noise: each sample drifts from the last, which sounds deep.
+    let v = 0
+    for (let i = 0; i < data.length; i++) {
+      v = (v + (Math.random() * 2 - 1) * 0.04) / 1.02
+      data[i] = v * 3.5
+    }
+    const src = c.createBufferSource()
+    src.buffer = buffer
+    const low = c.createBiquadFilter()
+    low.type = 'lowpass'
+    low.frequency.value = 220
+    const gain = c.createGain()
+    gain.gain.setValueAtTime(0.0001, t0)
+    gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.05)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + seconds)
+    src.connect(low).connect(gain).connect(c.destination)
+    src.start(t0)
+  } catch {
+    /* ignore audio errors */
+  }
+}

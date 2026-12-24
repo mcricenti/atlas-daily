@@ -39,6 +39,26 @@ export const RING_OF_FIRE: LonLat[] = [
   [-80, 3], [-78, -2], [-76, -12], [-71, -20], [-70, -30], [-72, -40], [-74, -50],
 ]
 
+/** Sleeping volcanoes to wake in the Ring of Fire simulation: 12 on the ring, 4 elsewhere (about 3 in 4, like the real world). */
+export const WAKE_VOLCANOES: { name: string; at: LonLat; ring: boolean }[] = [
+  { name: 'Mount Fuji, Japan', at: [138.7, 35.4], ring: true },
+  { name: 'Pinatubo, Philippines', at: [120.4, 15.1], ring: true },
+  { name: 'Dukono, Indonesia', at: [127.9, 1.7], ring: true },
+  { name: 'Ruapehu, New Zealand', at: [175.6, -39.3], ring: true },
+  { name: 'Yasur, Vanuatu', at: [169.4, -19.5], ring: true },
+  { name: 'Klyuchevskoy, Russia', at: [160.6, 56.1], ring: true },
+  { name: 'Redoubt, Alaska', at: [-152.7, 60.5], ring: true },
+  { name: 'Mount St. Helens, Washington', at: [-122.2, 46.2], ring: true },
+  { name: 'Popocatépetl, Mexico', at: [-98.6, 19], ring: true },
+  { name: 'Cotopaxi, Ecuador', at: [-78.4, -0.7], ring: true },
+  { name: 'Lascar, Chile', at: [-67.7, -23.4], ring: true },
+  { name: 'Villarrica, Chile', at: [-71.9, -39.4], ring: true },
+  { name: 'Kilauea, Hawaii', at: [-155.3, 19.4], ring: false },
+  { name: 'Hekla, Iceland', at: [-19.7, 64], ring: false },
+  { name: 'Mount Etna, Italy', at: [15, 37.8], ring: false },
+  { name: 'Nyiragongo, DR Congo', at: [29.3, -1.5], ring: false },
+]
+
 const RING_VOLCANOES: LonLat[] = [
   [138.7, 35.4], [-122.2, 46.2], [-121.8, 46.9], [-98.6, 19.0], [110.4, -7.5], [120.4, 15.1],
   [175.6, -39.2], [-71.4, -16.4], [-67.7, -23.4], [-153.1, 60.0], [-90.9, 14.5], [160.6, 56.1],
