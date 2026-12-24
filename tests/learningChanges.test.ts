@@ -44,6 +44,7 @@ test('questions that lean on their choices are reworded for the first try', () =
   assert.equal(openPrompt('What is the sun?'), 'What is the sun?')
   assert.ok(needsChoices('Which one is bigger?'))
   assert.equal(makeQuestion(ohio, 'neighbor', '').openPrompt, 'Which state shares a border with Ohio?')
+  assert.match(makeQuestion(ohio, 'name', '').openPrompt!, /^Which state is this\? /)
   // No question shown before its choices still says "of these".
   for (const item of TRACK_ITEMS) {
     for (const tier of [1, 2, 3] as const) {

@@ -178,6 +178,8 @@ export function makeQuestion(
       return {
         ...base,
         prompt: fact.clue,
+        // A clue with no choices under it needs its question said out loud.
+        openPrompt: `Which ${fact.kind} is this? ${fact.clue}`,
         answer: fact.name,
         choices: shuffle([fact.name, ...distractorsFor(fact, 'name', 3)]),
       }
