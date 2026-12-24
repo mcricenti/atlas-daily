@@ -312,11 +312,23 @@ export function runWater(land: Land): Water {
     return top
   }
   // The sea: low land joined to the bottom edge, and the bottom edge itself.
-  for (let i = 0; i < n; i++) {
-    if (height[i] <= SEA_LEVEL || i >= n - w) {
-      seen[i] = 1
-      level[i] = height[i]
-      push(i)
+  // A deep hole dug inland isn't joined to it, so it fills up as a lake.
+  const sea: number[] = []
+  const flood = (i: number) => {
+    seen[i] = 1
+    level[i] = height[i]
+    sea.push(i)
+    push(i)
+  }
+  for (let i = n - w; i < n; i++) flood(i)
+  for (let k = 0; k < sea.length; k++) {
+    const x = sea[k] % w
+    const y = (sea[k] - x) / w
+    for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
+      for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+        const j = ny * w + nx
+        if (!seen[j] && height[j] <= SEA_LEVEL) flood(j)
+      }
     }
   }
   while (heap.length) {
