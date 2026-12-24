@@ -18,7 +18,7 @@ import { answerCard, type Grade } from '../lib/srs'
 import { ensureCard, logAnswer, readAloudOn, type Explorer } from '../lib/storage'
 import { askedKey, buildTrackSession, trackRetry, type TrackStep } from '../lib/tracks'
 import { loadPhoto, type PlacePhoto } from '../lib/placePhoto'
-import { AnswerFirst, FirstTryNote, type FirstTry } from './AnswerFirst'
+import { AnswerFirst, FirstTryNote, justShown, type FirstTry } from './AnswerFirst'
 import { Confetti } from './Confetti'
 import { LandmarkStage } from './LandmarkStage'
 import { PhotoPanel } from './PhotoPanel'
@@ -291,7 +291,9 @@ function TeachCard({
           e.preventDefault()
           onDone()
         }}
-        className="mt-6 w-full rounded-2xl bg-[#0b3d4a] py-3.5 text-lg font-extrabold text-[#f3efe6] shadow-md"
+        className={`mt-6 w-full rounded-2xl py-3.5 text-lg font-extrabold shadow-md ${
+          won ? 'animate-pop bg-coral text-white' : 'bg-[#0b3d4a] text-[#f3efe6]'
+        }`}
         style={{ touchAction: 'manipulation' }}
       >
         {won ? 'One question from memory →' : 'Got it — let’s try it!'}
@@ -431,6 +433,7 @@ export function TrackQuestionView({
                 key={id}
                 disabled={Boolean(feedback)}
                 onTap={() => {
+                  if (justShown(first)) return
                   setPicked(id)
                   answer(isRight)
                 }}
@@ -461,6 +464,7 @@ export function TrackQuestionView({
                 <Tap
                   disabled={Boolean(feedback)}
                   onTap={() => {
+                    if (justShown(first)) return
                     setPicked(choice)
                     answer(isRight)
                   }}
@@ -533,7 +537,7 @@ export function TrackQuestionView({
         {right && (
           <div className="animate-pop text-center">
             <p className="text-lg font-extrabold text-moss">
-              {feedback === 'close' ? `Close enough! It’s spelled ${q.answer}.` : first || q.typed || q.alsoRight || !wordChoices ? cheer : `${cheer} ${upperFirst(q.answer)}.`}
+              {feedback === 'close' ? (q.typed ? `Close enough! It’s spelled ${q.answer}.` : `Yes! The answer is “${upperFirst(q.answer)}.”`) : first || q.typed || q.alsoRight || !wordChoices ? cheer : `${cheer} ${upperFirst(q.answer)}.`}
             </p>
             {q.explain && <p className="mt-1 font-semibold text-ocean-800">{q.explain}</p>}
             {photo && !photoOnMap && <AnswerPhoto photo={photo} />}

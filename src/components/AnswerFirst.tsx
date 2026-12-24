@@ -6,7 +6,14 @@
 import { useState } from 'react'
 import { checkFirstTry, type AnswerFirstMode, type HowAnswered } from '../lib/answerFirst'
 
-export type FirstTry = { how: HowAnswered; typed?: string }
+export type FirstTry = { how: HowAnswered; typed?: string; at: number }
+
+const DOUBLE_TAP_MS = 450
+
+/** The choices show where the button just was, so a double tap mustn't pick one. */
+export function justShown(first: FirstTry | null): boolean {
+  return Boolean(first && Date.now() - first.at < DOUBLE_TAP_MS)
+}
 
 export function AnswerFirst({
   mode,
@@ -35,7 +42,7 @@ export function AnswerFirst({
     const text = typed.trim()
     if (!text) return
     const result = checkFirstTry(text, answers, wrong)
-    if (result === 'wrong') onReady({ how: 'recalled', typed: text })
+    if (result === 'wrong') onReady({ how: 'recalled', typed: text, at: Date.now() })
     else onRight(result === 'close')
   }
 
@@ -76,7 +83,7 @@ export function AnswerFirst({
         <div className="mt-4 grid gap-2">
           <button
             type="button"
-            onClick={() => onReady({ how: 'recalled' })}
+            onClick={() => onReady({ how: 'recalled', at: Date.now() })}
             className="rounded-2xl bg-coral px-5 py-4 text-xl font-extrabold text-white shadow-md transition hover:brightness-105"
             style={{ touchAction: 'manipulation' }}
           >
@@ -84,7 +91,7 @@ export function AnswerFirst({
           </button>
           <button
             type="button"
-            onClick={() => onReady({ how: 'unsure' })}
+            onClick={() => onReady({ how: 'unsure', at: Date.now() })}
             className="rounded-2xl bg-white/80 px-5 py-3 text-lg font-bold text-ocean-900"
             style={{ touchAction: 'manipulation' }}
           >

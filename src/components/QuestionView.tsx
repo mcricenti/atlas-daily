@@ -6,7 +6,7 @@ import { checkTyped } from '../lib/answers'
 import { canSpeak, pronounce, speakLines, spokenChoices } from '../lib/narrator'
 import type { LessonStep } from '../lib/session'
 import { playCorrect, playWrong } from '../lib/sfx'
-import { AnswerFirst, FirstTryNote, type FirstTry } from './AnswerFirst'
+import { AnswerFirst, FirstTryNote, justShown, type FirstTry } from './AnswerFirst'
 import { AtlasMap } from './AtlasMap'
 import { PinDropMap } from './PinDropMap'
 
@@ -224,6 +224,7 @@ export function QuestionView({
               <Tap
                 disabled={Boolean(feedback)}
                 onTap={() => {
+                  if (justShown(first)) return
                   setSelectedChoice(choice)
                   answer(isRight)
                 }}
