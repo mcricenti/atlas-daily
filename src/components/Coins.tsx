@@ -8,7 +8,7 @@ export function CoinChip({ coins }: { coins: number }) {
     <span
       key={coins}
       className="animate-pop rounded-full bg-amber/30 px-2.5 py-1 text-sm font-extrabold text-ocean-950"
-      aria-label={`${coins} coins earned in this lesson`}
+      aria-label={`${coins} ${coins === 1 ? 'coin' : 'coins'} earned in this lesson`}
     >
       🪙 {coins}
     </span>
