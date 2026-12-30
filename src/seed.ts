@@ -1,8 +1,8 @@
 import seed from './seed.json'
 // Made-up progress for a preview build. ?as=2 opens the third explorer.
 const as = new URLSearchParams(location.search).get('as')
-if (!localStorage.getItem('scratch-canada')) {
-  localStorage.setItem('scratch-canada', '1')
+if (!localStorage.getItem('scratch-canada2')) {
+  localStorage.setItem('scratch-canada2', '1')
   localStorage.setItem('atlas-daily-v1', JSON.stringify(seed))
 }
 if (as) {
