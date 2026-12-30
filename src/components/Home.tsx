@@ -18,7 +18,8 @@ import { loadSfxPref, playTap, saveSfxPref } from '../lib/sfx'
 import { UNIT_ICONS } from '../data/unitIcons'
 import { TrophyIcon } from './Trophy'
 import { TRACKS, type TrackId } from '../data/tracks'
-import { trackSummary } from '../lib/tracks'
+import { QUICK_MIN, quickSets } from '../lib/quickRecall'
+import { dueExtras, trackSummary } from '../lib/tracks'
 
 type Props = {
   onStartLesson: () => void
@@ -27,6 +28,7 @@ type Props = {
   onOpenAtlas: () => void
   onOpenGames: () => void
   onOpenLab: () => void
+  onOpenQuick: () => void
   onStartBoss: () => void
   onOpenDuel: () => void
   onOpenShop: () => void
@@ -41,6 +43,7 @@ export function Home({
   onOpenAtlas,
   onOpenGames,
   onOpenLab,
+  onOpenQuick,
   onStartBoss,
   onOpenDuel,
   onOpenShop,
@@ -143,6 +146,9 @@ export function Home({
   const progress = unitProgress(active, unit.id)
   const overall = overallMastery(active)
   const due = dueFacts(active).length
+  const extrasDue = dueExtras(active).length
+  const quick = quickSets(active)[0]
+  const quickOpen = Boolean(quick && quick.facts.length >= QUICK_MIN)
   const trickyCount = trickyFacts(active).length
   const canBoss = bossAvailable(active)
   const bossWait = daysUntilBoss(active)
@@ -217,9 +223,14 @@ export function Home({
             Watch a few quick map tours, then play to remember them. Places you
             already know come back so they stick.
           </p>
-          {due > 0 && (
+          {due + extrasDue > 0 && (
             <p className="relative mt-3 inline-block rounded-full bg-white/10 px-3 py-1 text-sm font-extrabold text-amber ring-1 ring-white/20">
-              {due} {due === 1 ? 'place is' : 'places are'} ready for review
+              Ready for review: {[
+                due > 0 ? `${due} ${due === 1 ? 'place' : 'places'}` : '',
+                extrasDue > 0 ? `${extrasDue} from extra lessons` : '',
+              ]
+                .filter(Boolean)
+                .join(' and ')}
             </p>
           )}
           <div className="relative mt-6 flex flex-wrap gap-3">
@@ -290,6 +301,17 @@ export function Home({
           sub="7 games and a sticker book"
           onClick={onOpenGames}
           icon={<span className="text-3xl">📍</span>}
+        />
+        <HomeTile
+          title="Quick recall"
+          sub={
+            quickOpen
+              ? `One minute, places you know well${quick.best !== undefined ? ` · best ${quick.best}` : ''}`
+              : `Opens at ${QUICK_MIN} Strong places on one map (${quick?.facts.length ?? 0}/${QUICK_MIN})`
+          }
+          onClick={onOpenQuick}
+          disabled={!quickOpen}
+          icon={<span className="text-3xl">⚡</span>}
         />
         <HomeTile
           title="Play lab"

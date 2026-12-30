@@ -11,6 +11,7 @@ import { GrownUps } from './components/GrownUps'
 import { ExplorerShop } from './components/ExplorerShop'
 import { MapGames } from './components/MapGames'
 import { SimLab } from './components/sims/SimLab'
+import { QuickRecall } from './components/QuickRecall'
 import { TrackPlayer } from './components/TrackPlayer'
 import type { TrackId } from './data/tracks'
 import { markPlacementCleared } from './lib/storage'
@@ -31,6 +32,7 @@ type Screen =
   | 'grownups'
   | 'track'
   | 'lab'
+  | 'quick'
 
 function Shell() {
   const [screen, setScreenRaw] = useState<Screen>('home')
@@ -54,6 +56,7 @@ function Shell() {
       onOpenAtlas={() => setScreen('atlas')}
       onOpenGames={() => setScreen('games')}
       onOpenLab={() => setScreen('lab')}
+      onOpenQuick={() => setScreen('quick')}
       onStartBoss={() => setScreen('boss')}
       onOpenDuel={() => setScreen('duel')}
       onOpenShop={() => setScreen('shop')}
@@ -115,6 +118,9 @@ function Shell() {
         </div>
       )}
       {screen === 'lab' && active && <SimLab explorer={active} onBack={() => setScreen('home')} />}
+      {screen === 'quick' && active && (
+        <QuickRecall explorer={active} onUpdate={updateExplorer} onBack={() => setScreen('home')} />
+      )}
       {screen === 'progress' && active && (
         <Progress
           onBack={() => setScreen('home')}

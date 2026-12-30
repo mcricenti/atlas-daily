@@ -7,8 +7,10 @@
  * (`answerCard` in srs.ts: a right answer counts once a day, only when due).
  */
 import {
+  TRACKS,
   TRACK_ITEMS,
   TRACK_UNITS,
+  getTrack,
   type Tier,
   type TrackId,
   type TrackItem,
@@ -17,9 +19,11 @@ import {
 } from '../data/tracks'
 import { baseFactId, fcItemOpen } from '../data/tracks/flagsCapitals'
 import { smallSteps, type SmallStep } from '../data/tracks/smallSteps'
-import { freshest } from './fresh'
-import { isDue, type CardState } from './srs'
-import type { Explorer } from './storage'
+import type { HowAnswered } from './answerFirst'
+import { answerCoins, payForAnswer, type LessonCoins } from './coins'
+import { freshest, noteAsked } from './fresh'
+import { answerCard, isDue, newCard, type CardState, type Grade } from './srs'
+import { logAnswer, type Explorer } from './storage'
 import { voiceKey } from './voiceKey'
 
 /** Physical geography is asked through known places, so it opens after a few. */
@@ -159,6 +163,66 @@ export function dueTrackItems(explorer: Explorer, track: TrackId, now = Date.now
   return shuffle(
     TRACK_ITEMS.filter((i) => i.track === track && trackItemMet(explorer, i.id) && isDue(explorer.cards[i.id], now)),
   ).sort((a, b) => overdueScore(explorer.cards[b.id], now) - overdueScore(explorer.cards[a.id], now))
+}
+
+/**
+ * Due cards from every extra lesson this child has started, most overdue first,
+ * taking turns between the lessons so one of them can't crowd out the others.
+ * These are mixed into the daily lesson.
+ */
+export function dueExtras(explorer: Explorer, now = Date.now()): TrackItem[] {
+  const queues = shuffle(TRACKS.map((t) => t.id))
+    .map((track) => {
+      const shown = new Set(trackUnitsFor(explorer, track).map((u) => u.id))
+      return dueTrackItems(explorer, track, now).filter((i) => shown.has(i.unitId))
+    })
+    .filter((q) => q.length)
+  const out: TrackItem[] = []
+  for (let turn = 0; queues.some((q) => q.length > turn); turn++) {
+    out.push(...queues.filter((q) => q.length > turn).map((q) => q[turn]))
+  }
+  return out
+}
+
+/** The place an extra-lesson card is about, if it is about one. */
+export function placeBehind(item: TrackItem): string | null {
+  return baseFactId(item.id) ?? item.placeId ?? null
+}
+
+/** An extra-lesson review inside the daily lesson, labelled so the change of subject is clear. */
+export function dailyExtra(item: TrackItem, explorer: Explorer): TrackStep {
+  const step = reviewStep(item, explorer)
+  const info = getTrack(item.track)
+  return { ...step, label: `${info.icon} ${info.title}` }
+}
+
+/**
+ * Saves one answer to a track question: the card's schedule (same rules as
+ * places), the log, and a coin if it was remembered. Used by the extra lessons
+ * and by the daily lesson when it reviews one of their cards.
+ */
+export function answerTrackStep(
+  explorer: Explorer,
+  step: TrackStep,
+  ok: boolean,
+  how: HowAnswered,
+  elapsedMs: number,
+  now = Date.now(),
+): { explorer: Explorer; earned: Omit<LessonCoins, 'tried'> } {
+  const next: Explorer = { ...explorer, cards: { ...explorer.cards } }
+  const id = step.item.id
+  const before = { ...(next.cards[id] ?? newCard(id, now)) }
+  if (!step.more && !before.introducedAt) before.introducedAt = now
+  const fast = ok && !step.retry && step.tier >= 2 && elapsedMs < 5000
+  // Picked from the choices after "I'm not sure": right, but not remembered yet.
+  const grade: Grade = !ok ? 0 : step.retry || how === 'unsure' ? 1 : fast ? 3 : 2
+  const { card, earned } = payForAnswer(before, answerCard(before, grade, now), grade, now)
+  next.cards[id] = noteAsked(card, askedKey(step.question!))
+  next.trailCoins += answerCoins(earned)
+  next.totalAnswered += 1
+  if (ok) next.totalCorrect += 1
+  next.log = logAnswer(next, { t: now, f: id, ok, q: `track:${step.item.track}` })
+  return { explorer: next, earned }
 }
 
 export type TrackSummary = {

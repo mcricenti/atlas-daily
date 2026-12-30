@@ -97,6 +97,7 @@ export function mergeExplorer(a: Explorer, b: Explorer): Explorer {
     gameBests: mergeBests(older.gameBests, newer.gameBests),
     stamps: mergeMax(older.stamps, newer.stamps),
     visited: { ...(older.visited ?? {}), ...(newer.visited ?? {}) },
+    tryCoinDay: [a.tryCoinDay ?? '', b.tryCoinDay ?? ''].sort()[1] || undefined,
     updatedAt: Math.max(a.updatedAt ?? 0, b.updatedAt ?? 0) || undefined,
   }
 }

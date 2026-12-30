@@ -11,14 +11,14 @@ import { getTrack, type TrackId } from '../data/tracks'
 import { SIM_FOR_CARD } from '../data/tracks/sims'
 import { answerFirstMode, needsChoices, openPrompt, type AnswerFirstMode, type HowAnswered } from '../lib/answerFirst'
 import { checkTyped } from '../lib/answers'
-import { noteAsked } from '../lib/fresh'
+import { NO_COINS, addCoins, lessonCoinTotal, payForTrying, type LessonCoins } from '../lib/coins'
 import { canSpeak, loadVoicePref, pronounce, speakLines, spokenChoices, stopSpeech } from '../lib/narrator'
 import { playCorrect, playFanfare, playWrong } from '../lib/sfx'
-import { answerCard, type Grade } from '../lib/srs'
-import { ensureCard, logAnswer, readAloudOn, type Explorer } from '../lib/storage'
-import { askedKey, buildTrackSession, trackRetry, type TrackStep } from '../lib/tracks'
+import { ensureCard, readAloudOn, type Explorer } from '../lib/storage'
+import { answerTrackStep, buildTrackSession, trackRetry, type TrackStep } from '../lib/tracks'
 import { loadPhoto, type PlacePhoto } from '../lib/placePhoto'
 import { AnswerFirst, FirstTryNote, justShown, type FirstTry } from './AnswerFirst'
+import { CoinChip, CoinSummary } from './Coins'
 import { Confetti } from './Confetti'
 import { LandmarkStage } from './LandmarkStage'
 import { PhotoPanel } from './PhotoPanel'
@@ -47,6 +47,7 @@ export function TrackPlayer({ explorer, track, onUpdate, onExit }: Props) {
   const [working, setWorking] = useState(explorer)
   const [correct, setCorrect] = useState(0)
   const [answered, setAnswered] = useState(0)
+  const [coins, setCoins] = useState<LessonCoins>(NO_COINS)
   const [retried] = useState(() => new Set<string>())
   const [done, setDone] = useState(false)
   const startRef = useRef(0)
@@ -68,9 +69,10 @@ export function TrackPlayer({ explorer, track, onUpdate, onExit }: Props) {
       setIndex((i) => i + 1)
       return
     }
-    const finished = { ...next, trailCoins: next.trailCoins + 3 }
-    setWorking(finished)
-    onUpdate(finished)
+    const paid = payForTrying(next, coins)
+    setCoins(paid.coins)
+    setWorking(paid.explorer)
+    onUpdate(paid.explorer)
     setDone(true)
     playFanfare()
   }
@@ -85,18 +87,9 @@ export function TrackPlayer({ explorer, track, onUpdate, onExit }: Props) {
   }
 
   function onAnswer(ok: boolean, how: HowAnswered) {
-    const next = cloneExplorer(working)
-    if (!step.more) markMet(next, step.item.id)
-    const card = ensureCard(next, step.item.id)
     const elapsed = startRef.current ? Date.now() - startRef.current : 99999
-    const fast = ok && !step.retry && step.tier >= 2 && elapsed < 5000
-    // Picked from the choices after "I'm not sure": right, but not remembered yet.
-    const grade: Grade = !ok ? 0 : step.retry || how === 'unsure' ? 1 : fast ? 3 : 2
-    // Same rule as places: only a due card's first answer of the day moves it.
-    next.cards[step.item.id] = noteAsked(answerCard({ ...card }, grade), askedKey(step.question!))
-    next.totalAnswered += 1
-    if (ok) next.totalCorrect += 1
-    next.log = logAnswer(next, { t: Date.now(), f: step.item.id, ok, q: `track:${track}` })
+    const { explorer: next, earned } = answerTrackStep(working, step, ok, how, elapsed)
+    setCoins((c) => addCoins(c, earned))
     setWorking(next)
     onUpdate(next)
     setAnswered((n) => n + 1)
@@ -142,9 +135,10 @@ export function TrackPlayer({ explorer, track, onUpdate, onExit }: Props) {
         <p className="mt-3 text-sm font-bold uppercase tracking-[0.2em] text-coral">{info.title} done</p>
         <h2 className="mt-2 font-display text-3xl text-ocean-900">Great exploring, {working.name}!</h2>
         <p className="mt-3 text-ocean-800/80">
-          {answered} answered, {pct}% right. You earned +3 Trail Coins. What you learned comes back on later days, so it
-          sticks.
+          {answered} answered, {pct}% right. What you learned comes back on later days, here and in your daily lesson, so
+          it sticks.
         </p>
+        <CoinSummary coins={coins} />
         <button
           type="button"
           onClick={onExit}
@@ -182,6 +176,7 @@ export function TrackPlayer({ explorer, track, onUpdate, onExit }: Props) {
         >
           {readAloud ? '🔊 Auto' : '🔈 Read'}
         </button>
+        <CoinChip coins={lessonCoinTotal(coins)} />
         <span className="text-sm font-bold text-ocean-900">
           {index + 1}/{steps.length}
         </span>

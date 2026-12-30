@@ -3,8 +3,9 @@
  * coming up next, and which places they keep missing. Built only from progress
  * already saved on the tablet (or in the cloud), so it works offline.
  */
-import { factsForUnit, getFact, getUnit, type GeoFact } from '../data/curriculum'
+import { getFact, getUnit, type GeoFact } from '../data/curriculum'
 import { TRACKS, TRACK_ITEMS } from '../data/tracks'
+import { comingDays } from './mixups'
 import { isDue } from './srs'
 import { todayKey, unitProgress, type Explorer } from './storage'
 
@@ -56,9 +57,7 @@ export function weeklyReport(explorer: Explorer, now = Date.now()): WeeklyReport
   const progress = unitProgress(explorer, explorer.currentUnitId)
   // About a week of lessons' worth of new places.
   const perLesson = explorer.dailyNewLimit ?? 3
-  const comingUp = factsForUnit(explorer.currentUnitId, explorer)
-    .filter((f) => !explorer.introduced.includes(f.id))
-    .slice(0, perLesson * 5)
+  const comingUp = comingDays(explorer, perLesson, 5, now).flat()
 
   const reviewsNextWeek = explorer.introduced.filter((id) => {
     const card = explorer.cards[id]

@@ -76,6 +76,8 @@ export function distractorsFor(
   fact: GeoFact,
   field: 'name' | 'capital',
   count = 3,
+  /** Places to leave out while there are enough others (lookalikes, on the day a place is new) */
+  avoid?: (f: GeoFact) => boolean,
 ): string[] {
   const pool = FACTS.filter(
     (f) =>
@@ -84,7 +86,8 @@ export function distractorsFor(
       (field === 'capital' ? Boolean(f.capital) : true) &&
       (f.unitId === fact.unitId || f.region === fact.region),
   )
-  const shuffled = [...pool].sort(() => Math.random() - 0.5)
+  const mixed = [...pool].sort(() => Math.random() - 0.5)
+  const shuffled = avoid ? [...mixed.filter((f) => !avoid(f)), ...mixed.filter(avoid)] : mixed
   const values = shuffled
     .map((f) => (field === 'capital' ? f.capital! : f.name))
     .filter((v, i, arr) => arr.indexOf(v) === i)

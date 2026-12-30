@@ -1,6 +1,6 @@
 /**
- * Explorer Shop catalog — kids spend Trail Coins earned from lessons,
- * placement challenges, and weekly trophies to personalize their atlas.
+ * Explorer Shop catalog — kids spend Trail Coins earned by remembering
+ * (see lib/coins.ts), placement challenges, and weekly trophies to personalize their atlas.
  */
 
 export type ShopCategory = 'avatar' | 'map' | 'passport' | 'confetti'

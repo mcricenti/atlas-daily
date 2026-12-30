@@ -1,11 +1,15 @@
-import { FACTS, factsForUnit, distractorsFor, unitHasFact, type GeoFact } from '../data/curriculum'
+import { FACTS, factsForUnit, distractorsFor, getFact, unitHasFact, type GeoFact } from '../data/curriculum'
 import { ISO2 } from '../data/flags'
 import { CAPITAL_COORDS } from '../data/geo/capitalCoords'
 import { GEO_FACTS } from '../data/geo/geoFacts'
 import { WORLD_PLACES } from '../data/geo/worldCoords'
-import { freshest } from './fresh'
-import { ensureCard, trickyFacts, type Explorer } from './storage'
-import { isDue, type CardState } from './srs'
+import { freshest, noteAsked } from './fresh'
+import type { HowAnswered } from './answerFirst'
+import { NO_COINS, answerCoins, payForAnswer, type LessonCoins } from './coins'
+import { ensureCard, logAnswer, trickyFacts, type Explorer } from './storage'
+import { KEEP_APART, mixupLevel, newPlacesForToday } from './mixups'
+import { answerCard, isDue, newCard, type CardState, type Grade } from './srs'
+import { dailyExtra, dueExtras, placeBehind, type TrackStep } from './tracks'
 
 /**
  * Question types, from easiest to hardest.
@@ -54,15 +58,32 @@ export type LessonStep = {
   fromEarlierUnit?: boolean
 }
 
+/** A due card from an extra lesson (flags, weather, landmarks…), reviewed inside the daily lesson. */
+export type ExtraReview = { id: string; kind: 'extra'; review: TrackStep }
+export type DailyStep = LessonStep | ExtraReview
+
 const MAX_NEW = 3
 const MAX_REVIEWS = 18
 const MIN_REVIEWS = 4
+/** Most extra-lesson reviews in one daily lesson, and how many are kept room for on heavy days. */
+const MAX_EXTRAS = 6
+const HELD_EXTRAS = 4
 const DAY = 24 * 60 * 60 * 1000
 
 export function sessionMeta(explorer?: Explorer | null) {
   const newPerDay = explorer?.dailyNewLimit ?? MAX_NEW
   const minutes = Math.max(5, Math.round(6 + newPerDay * 1.4))
   return { minutes, newPerDay }
+}
+
+/** About how long each kind of step takes, in seconds, to keep a lesson inside its shown minutes. */
+const SECONDS = { teach: 55, place: 15, extra: 18, mapBonus: 36 }
+
+export function estimateSeconds(steps: DailyStep[]): number {
+  return steps.reduce(
+    (sum, s) => sum + (s.kind === 'teach' ? SECONDS.teach : s.kind === 'extra' ? SECONDS.extra : SECONDS.place),
+    SECONDS.mapBonus,
+  )
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -169,6 +190,8 @@ export function makeQuestion(
   fact: GeoFact,
   kind: QuestionKind,
   phaseLabel: string,
+  /** Places to keep out of the choices, when there are enough others */
+  avoid?: (f: GeoFact) => boolean,
 ): LessonStep {
   const base = { id: uid(kind, fact), kind, fact, phaseLabel }
   const sizeWord = (f: GeoFact) => (f.kind === 'state' ? 'state' : 'country')
@@ -181,14 +204,14 @@ export function makeQuestion(
         // A clue with no choices under it needs its question said out loud.
         openPrompt: `Which ${fact.kind} is this? ${fact.clue}`,
         answer: fact.name,
-        choices: shuffle([fact.name, ...distractorsFor(fact, 'name', 3)]),
+        choices: shuffle([fact.name, ...distractorsFor(fact, 'name', 3, avoid)]),
       }
     case 'capital':
       return {
         ...base,
         prompt: `What is the capital of ${fact.name}?`,
         answer: fact.capital!,
-        choices: shuffle([fact.capital!, ...distractorsFor(fact, 'capital', 3)]),
+        choices: shuffle([fact.capital!, ...distractorsFor(fact, 'capital', 3, avoid)]),
       }
     case 'reverse':
       return {
@@ -347,6 +370,51 @@ export function makeRetry(fact: GeoFact, missed: QuestionKind): LessonStep {
   return step
 }
 
+/** Notes that a place has been met (its tour, or its first question). */
+export function markIntroduced(explorer: Explorer, factId: string, now = Date.now()): Explorer {
+  if (explorer.introduced.includes(factId)) return explorer
+  const next = { ...explorer, cards: { ...explorer.cards }, introduced: [...explorer.introduced, factId] }
+  next.cards[factId] = { ...(next.cards[factId] ?? newCard(factId, now)), introducedAt: now }
+  return next
+}
+
+/** Saves one answer about a place: its schedule, the log, and a coin if it was remembered. */
+export function answerPlaceStep(
+  explorer: Explorer,
+  step: LessonStep,
+  ok: boolean,
+  how: HowAnswered,
+  elapsedMs: number,
+  options: {
+    /** Drills can show places that haven't had their tour yet; those answers are only logged */
+    drill?: boolean
+    /** The weekly challenge doesn't speed a place up for a fast answer */
+    boss?: boolean
+  } = {},
+  now = Date.now(),
+): { explorer: Explorer; earned: Omit<LessonCoins, 'tried'> } {
+  const id = step.fact.id
+  let next: Explorer = { ...explorer, cards: { ...explorer.cards } }
+  let earned: Omit<LessonCoins, 'tried'> = NO_COINS
+  if (!options.drill || next.introduced.includes(id)) {
+    next = markIntroduced(next, id, now)
+    const before = ensureCard(next, id)
+    const fast = ok && !step.retry && !options.boss && tierFor(before) >= 2 && elapsedMs < 5000
+    // Picked from the choices after "I'm not sure": right, but not remembered yet.
+    const grade: Grade = !ok ? 0 : step.retry || how === 'unsure' ? 1 : fast ? 3 : 2
+    // Only a due place's first answer of the day moves its schedule; extra
+    // practice is logged but can't farm "Mastered". Misses always count.
+    const paid = payForAnswer(before, answerCard(before, grade, now), grade, now)
+    earned = paid.earned
+    next.cards[id] = noteAsked(paid.card, step.kind)
+    next.trailCoins += answerCoins(earned)
+  }
+  next.totalAnswered += 1
+  if (ok) next.totalCorrect += 1
+  next.log = logAnswer(next, { t: now, f: id, ok, q: step.kind })
+  return { explorer: next, earned }
+}
+
 // ── Sessions ─────────────────────────────────────────────────────
 
 /** Most overdue first, compared to how long the gap was meant to be. */
@@ -364,9 +432,52 @@ export function dueFacts(explorer: Explorer, now = Date.now()): GeoFact[] {
     )
 }
 
-export function buildDailySession(explorer: Explorer): LessonStep[] {
-  const now = Date.now()
+/** Spreads the extra-lesson reviews evenly among the places, so the subject keeps changing. */
+function weave(places: LessonStep[], extras: ExtraReview[]): DailyStep[] {
+  const total = places.length + extras.length
+  const out: DailyStep[] = []
+  let p = 0
+  let x = 0
+  for (let i = 0; i < total; i++) {
+    const wantExtra = (x + 0.5) * total <= (i + 0.5) * extras.length
+    if ((wantExtra && x < extras.length) || p >= places.length) out.push(extras[x++])
+    else out.push(places[p++])
+  }
+  return out
+}
+
+/** The place a step is about, if any. */
+function placeOf(step: DailyStep): GeoFact | undefined {
+  if (step.kind !== 'extra') return step.fact
+  const id = placeBehind(step.review.item)
+  return id ? getFact(id) : undefined
+}
+
+/** Takes the next `count` reviews that aren't easy to mix up with these new places (or the least alike). */
+function takeUnlike(pool: DailyStep[], count: number, near: GeoFact[]): DailyStep[] {
+  const alike = (s: DailyStep) => {
+    const place = placeOf(s)
+    return place ? Math.max(0, ...near.map((f) => mixupLevel(f, place))) : 0
+  }
+  const chosen = pool
+    .map((step, i) => ({ step, i, level: alike(step) }))
+    .sort((a, b) => Number(a.level >= KEEP_APART) - Number(b.level >= KEEP_APART) || a.i - b.i)
+    .slice(0, count)
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.step)
+  for (const step of chosen) pool.splice(pool.indexOf(step), 1)
+  return chosen
+}
+
+/** How many of the due reviews go in today: places first, with some room for extra lessons. */
+function reviewMix(places: number, extras: number, max: number): { places: number; extras: number } {
+  const x = Math.min(extras, MAX_EXTRAS, Math.max(HELD_EXTRAS, max - places), max)
+  return { places: Math.min(places, max - x), extras: x }
+}
+
+export function buildDailySession(explorer: Explorer, now = Date.now()): DailyStep[] {
   const due = dueFacts(explorer, now)
+  const dueExtra = dueExtras(explorer, now)
   const limit = Math.max(1, Math.min(5, explorer.dailyNewLimit ?? MAX_NEW))
 
   // Fewer new places on days with lots to review, so lessons stay ~10 minutes.
@@ -378,13 +489,42 @@ export function buildDailySession(explorer: Explorer): LessonStep[] {
         : due.length >= 8
           ? Math.min(2, limit)
           : limit
-  const newFacts = factsForUnit(explorer.currentUnitId, explorer)
-    .filter((f) => !explorer.introduced.includes(f.id))
-    .slice(0, newCount)
+  // Lookalikes and neighbors are kept for different days.
+  const newFacts = newPlacesForToday(explorer, newCount, now)
 
-  let reviewFacts = due.slice(0, MAX_REVIEWS)
-  if (reviewFacts.length < MIN_REVIEWS) {
-    const extra = shuffle(
+  const blocks = newFacts.map((fact) => {
+    // On its first day a place is practiced beside unlike ones; lookalikes join in later reviews.
+    const avoid = (f: GeoFact) => mixupLevel(f, fact) >= KEEP_APART
+    return [
+      makeTeach(fact),
+      {
+        ...makeQuestion(fact, 'name', 'Practice', avoid),
+        explain: fact.capital ? `Its capital is ${fact.capital}.` : undefined,
+      },
+      fact.capital
+        ? makeQuestion(fact, 'capital', 'Practice', avoid)
+        : { ...makeQuestion(fact, 'map', 'Practice'), labelled: true },
+    ]
+  })
+
+  // As many reviews as fit in the minutes shown on Home.
+  const seconds = sessionMeta(explorer).minutes * 60
+  let max = MAX_REVIEWS
+  let mix = reviewMix(due.length, dueExtra.length, max)
+  const fits = () =>
+    estimateSeconds(blocks.flat()) + mix.places * SECONDS.place + mix.extras * SECONDS.extra <= seconds
+  while (max > MIN_REVIEWS && !fits()) mix = reviewMix(due.length, dueExtra.length, --max)
+
+  let reviewFacts = due.slice(0, mix.places)
+  const extras = dueExtra
+    .slice(0, mix.extras)
+    .map((item): ExtraReview => {
+      const review = dailyExtra(item, explorer)
+      return { id: review.id, kind: 'extra', review }
+    })
+  const short = MIN_REVIEWS - reviewFacts.length - extras.length
+  if (short > 0) {
+    const more = shuffle(
       FACTS.filter(
         (f) =>
           explorer.introduced.includes(f.id) &&
@@ -392,23 +532,16 @@ export function buildDailySession(explorer: Explorer): LessonStep[] {
           unitHasFact(explorer.currentUnitId, f, explorer),
       ),
     )
-    reviewFacts = [...reviewFacts, ...extra].slice(0, MIN_REVIEWS)
+    reviewFacts = [...reviewFacts, ...more.slice(0, short)]
   }
 
-  const reviews = shuffle(reviewFacts.map((f) => makeReview(explorer, f)))
-  const blocks = newFacts.map((fact) => [
-    makeTeach(fact),
-    { ...makeQuestion(fact, 'name', 'Practice'), explain: fact.capital ? `Its capital is ${fact.capital}.` : undefined },
-    fact.capital
-      ? makeQuestion(fact, 'capital', 'Practice')
-      : { ...makeQuestion(fact, 'map', 'Practice'), labelled: true },
-  ])
+  const reviews = weave(shuffle(reviewFacts).map((f) => makeReview(explorer, f)), extras)
 
   // Warm up with a couple of reviews, then mix new places in between reviews.
-  const steps: LessonStep[] = reviews.splice(0, 2)
-  for (const block of blocks) {
-    steps.push(...block, ...reviews.splice(0, 3))
-  }
+  const steps: DailyStep[] = takeUnlike(reviews, 2, newFacts.slice(0, 1))
+  blocks.forEach((block, i) => {
+    steps.push(...block, ...takeUnlike(reviews, 3, newFacts.slice(i, i + 2)))
+  })
   steps.push(...reviews)
   return steps
 }

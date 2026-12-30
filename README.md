@@ -35,7 +35,7 @@ The extra countries live in `src/data/curriculum-facts-more.ts`.
 
 ## How it teaches
 
-Four rules hold everywhere a child learns or is asked something:
+Six rules hold everywhere a child learns or is asked something:
 
 1. **Answer before choices.** A question with choices first asks the child to say the answer out loud (or type it);
    only then do the choices show. On the starter path there is one big "I said it!" button and nothing to type.
@@ -52,10 +52,27 @@ Four rules hold everywhere a child learns or is asked something:
    ideas: teach one, try it, then add the next (`src/data/tracks/smallSteps.ts`). Every simulation ends with one
    question from memory: the next question in a lesson, or its own button in the Play lab (never scored there).
 
+5. **Lookalikes apart.** Places that are easy to mix up (similar names, capitals, flags or shapes, and neighbors) are
+   first taught on different days, beside unlike ones, and lookalikes stay out of a new place's choices on its first
+   day. A lesson may teach fewer new places to keep to this; it adds about 9 lessons to the whole trail. Units keep
+   their order. (`src/lib/mixups.ts`: the lists of similar flags, shapes and names are at the top)
+6. **Mixed review.** The daily lesson also reviews due cards from the extra lessons a child has started: up to 6, spread
+   among the places, with the same rules. (`dueExtras` in `src/lib/tracks.ts`, `buildDailySession` in
+   `src/lib/session.ts`)
+
+### Trail Coins
+
+Coins pay for remembering, not for finishing, guessing or replaying (`src/lib/coins.ts`):
+
+- **1** for a due review answered right on a later day, the first time a place gets that far; **3** when it is Mastered
+- **3** for the first finished lesson of the day, however it went, and **1** more for winning back something missed before
+- map games and quick recall: **1** for each step a personal best climbs, so the same score again pays nothing
+- weekly trophies (6, 12 or 20) and the map placement (10, once per stop) as before
+
 ## Explorer tracks (extra lessons beside the trail)
 
 Nine short side lessons on Home, about 5 minutes each, so the app keeps growing past naming places.
-They don't change the 10-minute daily lesson. Each item is a spaced-review card with the same rules as
+Due cards also come up in the daily lesson, which keeps to its minutes. Each item is a spaced-review card with the same rules as
 places (taught first, then practised; a right answer counts once a day and only when due; misses come back
 later in the lesson; questions get harder from level 1 to 3; read-aloud reads questions and choices).
 
@@ -143,6 +160,11 @@ Inspired by strong patterns from apps like Yonder, US States Trainer, Geo Touch,
   a **passport** with a stamp (flag) for every country known well, continent badges, and trophies.
 - **Weekly challenge** — opens about once a week after 10 places; 15 harder mixed questions from everything
   learned, favouring missed places; gold/silver/bronze trophies.
+- **Quick recall** (home screen) — one minute of places a child already knows well (Strong), all answered by tapping
+  the map, so there is nothing to read or type. Opens at 5 Strong places on one map. The standard path also gets capitals
+  and flags; the starter path only place names, read aloud. The clock stops while an answer shows. It is practice only:
+  a right answer never moves a place toward Mastered; a place still missed at its last try comes back in the next lesson.
+  (`src/lib/quickRecall.ts`, `src/components/QuickRecall.tsx`)
 - **Map games** (home screen) — seven games on real maps, plus a sticker book:
   - **Find it!** — see a name, tap it. A miss says what was tapped and draws a hint circle for a second try.
   - **What's this?** — a place lights up; pick its name from four.
@@ -250,7 +272,7 @@ and nudges a grown-up to download a backup file every 30 days. Safari can erase 
 7 days without a visit when it's used in a browser tab, so add it to the home screen.
 
 Tests: `npm test` (spaced-review rules, clues, country data, saved progress, parent PIN, starter path, cloud
-saving with two tablets on a real SQLite database, the weekly report, recorded-voice lines).
+saving with two tablets on a real SQLite database, the weekly report, recorded-voice lines, lookalikes on different days, mixed review, quick recall, coins).
 
 `src/data/geo/geoFacts.ts` (borders and areas) is generated: `npx tsx scripts/build-geo-facts.ts`.
 
