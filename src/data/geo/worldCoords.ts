@@ -267,6 +267,17 @@ export const WORLD_PLACES: Record<string, WorldPlace> = {
   },
   'lm-niagara': { at: [-79.07, 43.08], box: [-94, 51, -64, 35] },
   'lm-uluru': { at: [131.04, -25.34], box: [110, -8, 158, -42], center: 150 },
+  // Canada's provinces: their capitals (Natural Earth)
+  'ca-bc': { at: [-123.35, 48.43] },
+  'ca-ab': { at: [-113.5, 53.55] },
+  'ca-sk': { at: [-104.62, 50.45] },
+  'ca-mb': { at: [-97.17, 49.88] },
+  'ca-on': { at: [-79.39, 43.66] },
+  'ca-qc': { at: [-71.25, 46.84] },
+  'ca-nb': { at: [-66.63, 45.95] },
+  'ca-ns': { at: [-63.6, 44.65] },
+  'ca-pe': { at: [-63.13, 46.25] },
+  'ca-nl': { at: [-52.68, 47.58] },
   // The rest of the world's countries: their capitals
   ...MORE_CAPITALS,
 }

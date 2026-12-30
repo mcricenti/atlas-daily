@@ -3,6 +3,18 @@
  * Shown in the tour's memory trick scene and when a capital answer is missed.
  */
 export const MEMORY_HOOKS: Record<string, string> = {
+  // Canada's provinces
+  'ca-bc': 'Queen VICTORIA sips tea by the Pacific Ocean. British Columbia → Victoria.',
+  'ca-ab': 'ALBERT ate a TON of ED’s pancakes: ED-MON-TON. Alberta → Edmonton.',
+  'ca-sk': 'REGINA means queen in Latin. The queen rides a tractor through the wheat. Saskatchewan → Regina.',
+  'ca-mb': 'MANNY the polar bear plays a game to WIN a PEG: WIN-A-PEG. Manitoba → Winnipeg.',
+  'ca-on': 'A TORO (that is a bull) stands ON TOp of the tower: TORO-ON-TO. Ontario → Toronto.',
+  'ca-qc': 'This one is easy: just add CITY. Quebec → Quebec City.',
+  'ca-nb': 'FRED and ERIC weigh a TON: FRED-ERIC-TON. New Brunswick → Fredericton.',
+  'ca-ns': 'HAL sends a FAX from the lighthouse: HAL-I-FAX. Nova Scotia → Halifax.',
+  'ca-pe': 'Prince Edward takes Princess CHARLOTTE to TOWN. Prince Edward Island → Charlottetown.',
+  'ca-nl': 'Saint JOHN sailed off and FOUND a new LAND. Newfoundland and Labrador → St. John’s.',
+
   // U.S. States
   'us-al': 'Alabama has a MONTH of GUMMY bears. Alabama → Montgomery.',
   'us-ak': 'Alaska is so cold you need JUICE from your NEW igloo. Alaska → Juneau.',

@@ -398,7 +398,7 @@ export function HurricaneSim({ onWin }: SimProps) {
   const [, win] = useOnce(onWin)
   useEffect(() => {
     let live = true
-    loadGlobe(false).then((g) => live && setGlobe(g)).catch(() => undefined)
+    loadGlobe('world').then((g) => live && setGlobe(g)).catch(() => undefined)
     return () => {
       live = false
     }

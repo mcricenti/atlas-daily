@@ -179,7 +179,8 @@ function Round({
   const fact = queue[0]
   // Each time a place comes round, it is asked about in another way.
   const turn = answers.filter((a) => a.fact.id === fact.id).length
-  const [offset] = useState(() => new Map(set.facts.map((f) => [f.id, Math.floor(Math.random() * 3)])))
+  // Six divides evenly by one, two or three kinds of question, so none is favored.
+  const [offset] = useState(() => new Map(set.facts.map((f) => [f.id, Math.floor(Math.random() * 6)])))
   const ask = quickAsk(fact, starter, turn + (offset.get(fact.id) ?? 0))
   const prompt = quickPrompt(ask)
   const found = answers.filter((a) => a.ok).length

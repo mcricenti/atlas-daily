@@ -12,13 +12,14 @@ import {
   buildAtlas,
   cameraFor,
   cameraToViewBox,
-  isUsFact,
   linePath,
   loadTopo,
+  mapKindFor,
   pointForFact,
   shapeForFact,
   shapeKeyForFact,
   unionBounds,
+  type MapKind,
 } from '../lib/geoData'
 import { playFanfare, playStamp, playWrong } from '../lib/sfx'
 
@@ -81,7 +82,7 @@ export function UnitPlacementChallenge({
 }: Props) {
   const unit = getUnit(unitId)
   const [facts] = useState<GeoFact[]>(() => pickChallengeFacts(unitId, homeState))
-  const mapKind = facts.some(isUsFact) ? 'us' : 'world'
+  const mapKind: MapKind = facts.length ? mapKindFor(facts[0]) : 'world'
 
   const [index, setIndex] = useState(0)
   const [phase, setPhase] = useState<Phase>('place')
@@ -134,7 +135,7 @@ export function UnitPlacementChallenge({
     const boundsList = unitItems
       .map((item) => {
         if (item.shape) return item.shape.bounds
-        if (item.anchor) return boundsAround(item.anchor, mapKind === 'us' ? 40 : 28)
+        if (item.anchor) return boundsAround(item.anchor, mapKind !== 'world' ? 40 : 28)
         return null
       })
       .filter((b): b is NonNullable<typeof b> => Boolean(b))
@@ -142,7 +143,7 @@ export function UnitPlacementChallenge({
     const cam =
       hasGlobalItems || !boundsList.length
         ? FULL_CAMERA
-        : cameraFor(unionBounds(boundsList), 0.14, mapKind === 'us' ? 280 : 220)
+        : cameraFor(unionBounds(boundsList), 0.14, mapKind !== 'world' ? 280 : 220)
 
     const byShapeKey = new Map<string, GeoFact>()
     for (const f of facts) {

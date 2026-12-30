@@ -1,3 +1,12 @@
-// Throwaway test data for a preview build; this branch is never merged.
 import seed from './seed.json'
-if (!localStorage.getItem('atlas-daily-v1')) localStorage.setItem('atlas-daily-v1', JSON.stringify(seed))
+// Made-up progress for a preview build. ?as=2 opens the third explorer.
+const as = new URLSearchParams(location.search).get('as')
+if (!localStorage.getItem('scratch-canada')) {
+  localStorage.setItem('scratch-canada', '1')
+  localStorage.setItem('atlas-daily-v1', JSON.stringify(seed))
+}
+if (as) {
+  const s = JSON.parse(localStorage.getItem('atlas-daily-v1')!)
+  s.activeExplorerId = s.explorers[Number(as)].id
+  localStorage.setItem('atlas-daily-v1', JSON.stringify(s))
+}

@@ -6,6 +6,7 @@ import { WORLD_PLACES } from '../data/geo/worldCoords'
 import { freshest, noteAsked } from './fresh'
 import type { HowAnswered } from './answerFirst'
 import { NO_COINS, answerCoins, payForAnswer, type LessonCoins } from './coins'
+import { leftToGoOver } from './moves'
 import { ensureCard, logAnswer, trickyFacts, type Explorer } from './storage'
 import { KEEP_APART, mixupLevel, newPlacesForToday } from './mixups'
 import { answerCard, isDue, newCard, type CardState, type Grade } from './srs'
@@ -175,14 +176,14 @@ export function modesFor(fact: GeoFact, tier: 1 | 2 | 3): QuestionKind[] {
 
 // ── Question builders ────────────────────────────────────────────
 
-function makeTeach(fact: GeoFact): LessonStep {
+function makeTeach(fact: GeoFact, again = false): LessonStep {
   return {
     id: uid('teach', fact),
     kind: 'teach',
     fact,
     prompt: fact.name,
     answer: fact.name,
-    phaseLabel: 'New place — watch the tour',
+    phaseLabel: again ? 'Back again — watch the tour' : 'New place — watch the tour',
   }
 }
 
@@ -194,7 +195,7 @@ export function makeQuestion(
   avoid?: (f: GeoFact) => boolean,
 ): LessonStep {
   const base = { id: uid(kind, fact), kind, fact, phaseLabel }
-  const sizeWord = (f: GeoFact) => (f.kind === 'state' ? 'state' : 'country')
+  const sizeWord = (f: GeoFact) => (f.kind === 'state' || f.kind === 'province' ? f.kind : 'country')
 
   switch (kind) {
     case 'name':
@@ -476,14 +477,16 @@ function reviewMix(places: number, extras: number, max: number): { places: numbe
 }
 
 export function buildDailySession(explorer: Explorer, now = Date.now()): DailyStep[] {
-  const due = dueFacts(explorer, now)
+  // Places here to go over again get their lesson before they are asked about.
+  const again = new Set(leftToGoOver(explorer, explorer.currentUnitId))
+  const due = dueFacts(explorer, now).filter((f) => !again.has(f.id))
   const dueExtra = dueExtras(explorer, now)
   const limit = Math.max(1, Math.min(5, explorer.dailyNewLimit ?? MAX_NEW))
 
   // Fewer new places on days with lots to review, so lessons stay ~10 minutes.
   const newCount =
     due.length >= 25
-      ? 0
+      ? Math.min(1, again.size)
       : due.length >= 15
         ? Math.min(1, limit)
         : due.length >= 8
@@ -496,7 +499,7 @@ export function buildDailySession(explorer: Explorer, now = Date.now()): DailySt
     // On its first day a place is practiced beside unlike ones; lookalikes join in later reviews.
     const avoid = (f: GeoFact) => mixupLevel(f, fact) >= KEEP_APART
     return [
-      makeTeach(fact),
+      makeTeach(fact, again.has(fact.id)),
       {
         ...makeQuestion(fact, 'name', 'Practice', avoid),
         explain: fact.capital ? `Its capital is ${fact.capital}.` : undefined,
@@ -528,8 +531,9 @@ export function buildDailySession(explorer: Explorer, now = Date.now()): DailySt
       FACTS.filter(
         (f) =>
           explorer.introduced.includes(f.id) &&
+          !again.has(f.id) &&
           !reviewFacts.some((r) => r.id === f.id) &&
-          unitHasFact(explorer.currentUnitId, f, explorer),
+          (again.size > 0 || unitHasFact(explorer.currentUnitId, f, explorer)),
       ),
     )
     reviewFacts = [...reviewFacts, ...more.slice(0, short)]

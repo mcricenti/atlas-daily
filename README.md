@@ -9,14 +9,15 @@ A geography learning app for kids built around **direct instruction** and **spac
 Progressive path:
 
 1. U.S. states & capitals (by region)
-2. Seven continents & five oceans
-3. North America countries & capitals, then the Caribbean islands
-4. South America countries & capitals
-5. Europe (all 44 countries, in three units: best-known first)
-6. Africa (all 54 countries, in four units: best-known first)
-7. Asia (in three units: best-known first)
-8. Oceania & rest-of-world countries & capitals
-9. Rivers, mountains & landmarks
+2. Canada's ten provinces & capitals
+3. Seven continents & five oceans
+4. North America countries & capitals, then the Caribbean islands
+5. South America countries & capitals
+6. Europe (all 44 countries, in three units: best-known first)
+7. Africa (all 54 countries, in four units: best-known first)
+8. Asia (in three units: best-known first)
+9. Oceania & rest-of-world countries & capitals
+10. Rivers, mountains & landmarks
 
 Plus nine **Explorer tracks** beside the trail: map skills, rivers/mountains/biomes, flags & capitals,
 Earth in space, weather & climate, volcanoes & earthquakes, people & cultures, where things come from, and
@@ -30,8 +31,16 @@ and switching paths keeps all progress. Without a home state the home stop is sk
 one is picked). Logic: `STARTER_UNITS` in `src/data/curriculum-types.ts`, `factsForUnit` and `trailUnits` in
 `src/data/curriculum.ts`, `nextUnitId` and `setTrack` in `src/lib/storage.ts`.
 
+The provinces live in `src/data/curriculum-facts-canada.ts` and have their own map
+(`public/geo/canada-provinces.json`, made from Natural Earth's 1:50m provinces, public domain). The three
+territories are drawn and named on it but aren't lessons.
+
 Disputed places (Taiwan, Palestine, Kosovo, Western Sahara) and territories of other countries are left out.
 The extra countries live in `src/data/curriculum-facts-more.ts`.
+
+**One-time moves.** A parent can move a child in Grown-ups ("Current trail unit"). A move can also be built in:
+`src/lib/moves.ts` lists moves the app makes once, when it next opens. Coins, streaks, trophies and memory cards stay;
+the places already met from that stop on come up as lessons again. Moving the child in Grown-ups afterwards wins.
 
 ## How it teaches
 
@@ -301,6 +310,7 @@ Tour content lives in:
 - `src/lib/globe.ts`, `src/components/Globe.tsx` — the globe, drawn on a canvas only while it moves
 - `public/geo/countries-110m.json` — the lighter world map the globe uses
 - `public/geo/countries-50m.json` — world map (Natural Earth 1:50m via `world-atlas`, simplified)
+- `public/geo/canada-provinces.json` — Canada's provinces and territories (Natural Earth 1:50m, simplified)
 
 ### Photos
 

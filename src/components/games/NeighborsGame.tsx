@@ -53,7 +53,7 @@ export function NeighborsGame({
   const fact = round[idx]
   const target = shapeForFact(atlas, fact)!
   const borders = bordersOf(atlas, fact)
-  const kindWord = fact.kind === 'state' ? 'state' : 'country'
+  const kindWord = fact.kind === 'state' ? 'state' : fact.kind === 'province' ? 'part of Canada' : 'country'
   const done = gaveUp || found.length === borders.length
   const camera = neighborCamera(atlas, fact)!
   const stars = gaveUp ? 0 : misses <= 1 ? 2 : 1

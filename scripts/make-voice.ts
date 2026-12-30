@@ -27,7 +27,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FACTS } from '../src/data/curriculum'
-import { buildAtlas, centerLonFor, isUsFact } from '../src/lib/geoData'
+import { buildAtlas, centerLonFor, mapKindFor } from '../src/lib/geoData'
 import { narrationLines, tourContextFor } from '../src/lib/tour'
 import { speakableText, voiceKey } from '../src/lib/voiceKey'
 import { placeVoiceLines } from '../src/lib/voiceLines'
@@ -60,10 +60,10 @@ const PRICE_PER_M = MODEL.includes('hd') ? 100 : 60
 
 function allLines(): string[] {
   const read = (p: string) => JSON.parse(readFileSync(join(root, p), 'utf8'))
-  const topo = { us: read('public/geo/states-10m.json'), world: read('public/geo/countries-50m.json') }
+  const topo = { us: read('public/geo/states-10m.json'), canada: read('public/geo/canada-provinces.json'), world: read('public/geo/countries-50m.json') }
   const lines = new Set<string>()
   for (const fact of FACTS) {
-    const kind = isUsFact(fact) ? 'us' : 'world'
+    const kind = mapKindFor(fact)
     const atlas = buildAtlas(topo[kind], kind, centerLonFor(fact))
     for (const line of narrationLines(fact, tourContextFor(atlas, fact))) lines.add(line)
   }

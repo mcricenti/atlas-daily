@@ -73,7 +73,7 @@ function flagItem(fact: GeoFact): TrackItem {
 }
 
 function capitalItem(fact: GeoFact): TrackItem {
-  const what = fact.kind === 'state' ? 'state' : 'country'
+  const what = fact.kind === 'state' || fact.kind === 'province' ? fact.kind : 'country'
   return {
     id: `fc-cap-${fact.id}`,
     track: 'flags-capitals',

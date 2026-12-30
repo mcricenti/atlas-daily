@@ -7,7 +7,7 @@ import type { Topology } from 'topojson-specification'
 import { FACTS } from '../src/data/curriculum'
 import { PLACE_PHOTOS } from '../src/data/placePhotos'
 import { TRACK_ITEMS } from '../src/data/tracks'
-import { FULL_CAMERA, buildAtlas, cameraFor, centerLonFor, isUsFact, shapeForFact } from '../src/lib/geoData'
+import { FULL_CAMERA, buildAtlas, cameraFor, centerLonFor, mapKindFor, shapeForFact, type MapKind } from '../src/lib/geoData'
 import { drawGlobe, globeDataFrom, globeTargetFor, landingZoom } from '../src/lib/globe'
 import { photoFor } from '../src/lib/placePhoto'
 import { PHOTO_SCENE_AT, buildTour, narrationLines, tourContextFor } from '../src/lib/tour'
@@ -16,11 +16,17 @@ const topo = (name: string) =>
   JSON.parse(readFileSync(new URL(`../public/geo/${name}.json`, import.meta.url), 'utf8')) as Topology
 
 const world50 = topo('countries-50m')
-const states = topo('states-10m')
-const globe = globeDataFrom(topo('countries-110m'), states)
+const maps: Record<MapKind, Topology> = { us: topo('states-10m'), canada: topo('canada-provinces'), world: world50 }
+const world110 = topo('countries-110m')
+const globes = {
+  us: globeDataFrom(world110, maps.us),
+  canada: globeDataFrom(world110, maps.canada),
+  world: globeDataFrom(world110),
+}
+const globeFor = (f: (typeof FACTS)[number]) => globes[mapKindFor(f)]
 
 const atlasFor = (f: (typeof FACTS)[number]) =>
-  isUsFact(f) ? buildAtlas(states, 'us', centerLonFor(f)) : buildAtlas(world50, 'world', centerLonFor(f))
+  buildAtlas(maps[mapKindFor(f)], mapKindFor(f), centerLonFor(f))
 
 test('every place and every landmark has a photo, and no photo is left over', () => {
   const landmarks = TRACK_ITEMS.filter((i) => i.track === 'landmarks').map((i) => i.id)
@@ -70,13 +76,13 @@ test('the globe stops on the right spot for every place', () => {
     const atlas = atlasFor(f)
     const shape = shapeForFact(atlas, f)
     const region = shape ? cameraFor(shape.bounds, 0.75, 150) : FULL_CAMERA
-    const t = globeTargetFor(f, atlas, globe, region)
+    const t = globeTargetFor(f, atlas, globeFor(f), region)
     assert.ok(t.center.every(Number.isFinite), f.id)
     assert.ok(Math.abs(t.center[1]) <= 90, f.id)
     assert.ok(t.reach >= 3 && t.reach <= 62, f.id)
     const zoom = landingZoom(t, 960, 600)
     assert.ok(zoom >= 1 && zoom < 60, `${f.id}: ${zoom}`)
-    if (f.kind === 'state' || f.kind === 'continent') assert.ok(t.shapes.length > 0, `${f.id} lights up`)
+    if (f.kind === 'state' || f.kind === 'province' || f.kind === 'continent') assert.ok(t.shapes.length > 0, `${f.id} lights up`)
     if (f.kind === 'country' && t.shapes.length) {
       // Lit country and stopping point agree (coarse outlines, so near is enough).
       const near =
@@ -98,12 +104,14 @@ test('famous places are where they should be on the globe', () => {
   const near = (id: string, at: [number, number], deg: number) => {
     const f = FACTS.find((x) => x.id === id)!
     const atlas = atlasFor(f)
-    const t = globeTargetFor(f, atlas, globe, FULL_CAMERA)
+    const t = globeTargetFor(f, atlas, globeFor(f), FULL_CAMERA)
     assert.ok((geoDistance(t.center, at) * 180) / Math.PI < deg, `${id}: ${t.center}`)
   }
   near('us-me', [-69, 45], 3)
   near('us-hi', [-157, 20.5], 5)
   near('us-ak', [-153, 64], 6)
+  near('ca-ab', [-115, 54.5], 4)
+  near('ca-pe', [-63.2, 46.4], 2)
   near('eu-france', [2.5, 46.5], 3)
   near('wr-fiji', [178, -17.8], 4)
   near('wr-new-zealand', [172, -42], 6)
@@ -121,8 +129,8 @@ test('one frame of the globe draws for every place without breaking', () => {
     },
   }) as unknown as CanvasRenderingContext2D
   for (const f of FACTS) {
-    const t = globeTargetFor(f, atlasFor(f), globe, FULL_CAMERA)
-    drawGlobe(ctx, 960, 600, globe, t, { lon: t.center[0], lat: t.center[1], zoom: 1 })
-    drawGlobe(ctx, 960, 600, globe, t, { lon: t.center[0], lat: t.center[1], zoom: 6 })
+    const t = globeTargetFor(f, atlasFor(f), globeFor(f), FULL_CAMERA)
+    drawGlobe(ctx, 960, 600, globeFor(f), t, { lon: t.center[0], lat: t.center[1], zoom: 1 })
+    drawGlobe(ctx, 960, 600, globeFor(f), t, { lon: t.center[0], lat: t.center[1], zoom: 6 })
   }
 })

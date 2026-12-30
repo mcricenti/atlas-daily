@@ -1,3 +1,4 @@
+import { unitFinished } from '../lib/moves'
 import { backupDue } from '../lib/persist'
 import { reportSeenThisWeek } from '../lib/weeklyReport'
 import { useState, type ReactNode } from 'react'
@@ -434,7 +435,7 @@ export function Home({
             const unlocked = isUnitUnlocked(active, u.id)
             const p = unitProgress(active, u.id)
             const current = u.id === active.currentUnitId
-            const complete = active.completedUnits.includes(u.id)
+            const complete = unitFinished(active, u.id)
             return (
               <motion.li
                 key={u.id}

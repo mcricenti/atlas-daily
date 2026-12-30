@@ -18,6 +18,7 @@ export function answerFirstMode(track: 'starter' | 'standard' | undefined): Answ
 const ONE: Record<string, string> = {
   countries: 'country',
   states: 'state',
+  provinces: 'province',
   places: 'place',
   landmarks: 'landmark',
 }
@@ -31,7 +32,7 @@ export function needsChoices(prompt: string): boolean {
 export function openPrompt(prompt: string): string {
   const flag = /^Which one is (the flag of .+)\?$/.exec(prompt)
   if (flag) return `What does ${flag[1]} look like?`
-  return prompt.replace(/\b([Ww])hich of these (countries|states|places|landmarks)\b/, (_m, w: string, many: string) => {
+  return prompt.replace(/\b([Ww])hich of these (countries|states|provinces|places|landmarks)\b/, (_m, w: string, many: string) => {
     return `${w}hich ${ONE[many]}`
   })
 }

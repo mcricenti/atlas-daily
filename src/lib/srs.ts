@@ -12,6 +12,8 @@ export type CardState = {
   streak: number
   lapses: number
   introducedAt?: number
+  /** When its tour was last given again (see lib/moves.ts) */
+  touredAt?: number
   mastered: boolean
   /** Local day (YYYY-MM-DD) this card's schedule last changed, so it moves at most once a day */
   lastReviewDay?: string

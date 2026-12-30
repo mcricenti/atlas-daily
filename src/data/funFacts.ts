@@ -7,6 +7,18 @@ import { MORE_FUN_FACTS } from './curriculum-facts-more'
 export type FunFact = { nick?: string; fact: string }
 
 export const FUN_FACTS: Record<string, FunFact> = {
+  // ── Canada's provinces ───────────────────────────────────────
+  'ca-bc': { fact: 'The 2010 Winter Olympics were held in Vancouver and Whistler.' },
+  'ca-ab': { fact: 'Alberta’s Badlands hold some of the richest dinosaur fossil beds in the world.' },
+  'ca-sk': { fact: 'It is the only province with no natural border. No river, lake or ocean marks its edge.' },
+  'ca-mb': { fact: 'Winnie-the-Pooh got his name from a real bear called Winnipeg, or Winnie for short.' },
+  'ca-on': { fact: 'Ottawa, the capital of all of Canada, is in Ontario too.' },
+  'ca-qc': { fact: 'About nine out of every ten jugs of Canadian maple syrup come from Quebec.' },
+  'ca-nb': { fact: 'It is the only province with two official languages: English and French.' },
+  'ca-ns': { fact: 'Nova Scotia means New Scotland in Latin.' },
+  'ca-pe': { fact: 'A bridge about 8 miles long joins the island to the rest of Canada.' },
+  'ca-nl': { fact: 'Vikings built a village here about 1,000 years ago.' },
+
   // ── U.S. states ──────────────────────────────────────────────
   'us-me': { nick: 'The Pine Tree State', fact: 'Maine catches more lobsters than any other state.' },
   'us-nh': { nick: 'The Granite State', fact: 'Mount Washington once had a wind gust of 231 miles per hour.' },

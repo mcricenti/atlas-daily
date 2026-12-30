@@ -6,6 +6,7 @@ import { isUnitUnlocked, type Explorer } from '../../lib/storage'
 
 const KIND_ICON: Record<GeoFact['kind'], string> = {
   state: '',
+  province: '',
   country: '🏳️',
   continent: '🌍',
   ocean: '🌊',
@@ -26,7 +27,7 @@ export function Sticker({ fact, earned, size = 68 }: { fact: GeoFact; earned: bo
   const h = hash(fact.id)
   const color = STAMP_COLORS[h % STAMP_COLORS.length]
   const flag = flagUrl(fact.id)
-  const label = fact.kind === 'state' ? fact.id.slice(3).toUpperCase() : null
+  const label = fact.kind === 'state' || fact.kind === 'province' ? fact.id.slice(3).toUpperCase() : null
   return (
     <div
       className="flex flex-col items-center justify-center rounded-full border-[3px] border-dashed text-center"

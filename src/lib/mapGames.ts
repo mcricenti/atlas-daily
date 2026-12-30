@@ -2,7 +2,7 @@
  * Map games: "Find it!" (see a name, tap the place) and "What's this?"
  * (see a place light up, pick its name). Decks grow as units are learned.
  */
-import { FACTS, UNITS, factsForUnit, type GeoFact } from '../data/curriculum'
+import { FACTS, UNITS, factsForUnit, hasBorders, type GeoFact } from '../data/curriculum'
 import { RUSSIA_SPLIT_LON, WORLD_PLACES } from '../data/geo/worldCoords'
 import {
   FULL_CAMERA,
@@ -12,6 +12,7 @@ import {
   cameraFor,
   isUsFact,
   linePath,
+  mapKindFor,
   pointForFact,
   shapeForFact,
   unionBounds,
@@ -133,19 +134,17 @@ const CONTINENT_UNITS = new Set([
 
 export type View = { kind: MapKind; centerLon: number; camera: Camera }
 
-export function mapKindFor(fact: GeoFact): MapKind {
-  return isUsFact(fact) ? 'us' : 'world'
-}
+export { mapKindFor }
 
 export function centerFor(fact: GeoFact): number {
-  if (isUsFact(fact)) return 0
+  if (mapKindFor(fact) !== 'world') return 0
   if (fact.unitId === 'world-rest') return WORLD_PLACES[fact.id]?.center ?? 0
   return 0
 }
 
-/** Camera for a question: the whole U.S., the fact's continent, or the whole world. */
+/** Camera for a question: the whole U.S. or Canada, the fact's continent, or the whole world. */
 export function viewFor(atlas: Atlas, fact: GeoFact, mode: GameMode | QType = 'find'): Camera {
-  if (atlas.kind === 'us') return FULL_CAMERA
+  if (atlas.kind !== 'world') return FULL_CAMERA
   // In "What's this?", tiny countries far from their unit's map get a closer look.
   if ((mode === 'name' || mode === 'capital-name') && fact.kind === 'country' && !CONTINENT_UNITS.has(fact.unitId)) {
     const shape = shapeForFact(atlas, fact)
@@ -247,7 +246,7 @@ const SMALL_SHAPE_PX = 30
 export function tapFinds(atlas: Atlas, fact: GeoFact, tap: Tap): boolean {
   const tolPoint = POINT_TOLERANCE_PX * tap.unitsPerPx
 
-  if (fact.kind === 'state' || fact.kind === 'country') {
+  if (hasBorders(fact.kind)) {
     const target = shapeForFact(atlas, fact)
     if (target && tap.shape?.key === target.key) return true
     // Tiny places (Rhode Island, Malta, Pacific islands) count if you tap close.
@@ -318,7 +317,7 @@ export function highlightFor(atlas: Atlas, fact: GeoFact, unitsPerPx: number): H
     if (russia && half) keys.push(russia.key)
     return { keys, russiaHalf: half }
   }
-  if (fact.kind === 'state' || fact.kind === 'country') {
+  if (hasBorders(fact.kind)) {
     const shape = shapeForFact(atlas, fact)
     const keys = shape ? [shape.key] : []
     const [[x0, y0], [x1, y1]] = shape?.bounds ?? [[0, 0], [0, 0]]
@@ -351,6 +350,7 @@ export function theName(fact: GeoFact): string {
 export function namePrompt(fact: GeoFact): string {
   const what: Record<GeoFact['kind'], string> = {
     state: 'state',
+    province: 'province',
     country: 'country',
     continent: 'continent',
     ocean: 'ocean',
@@ -374,7 +374,7 @@ export function kindHint(fact: GeoFact): string {
 export const EXPERT_UNLOCK = 90
 export const STAMP_AT = 3
 
-const hasShape = (f: GeoFact) => f.kind === 'state' || f.kind === 'country'
+const hasShape = (f: GeoFact) => hasBorders(f.kind)
 /** Maps whose places sit together, so bordering and fill-in make sense. */
 const NOT_REGIONAL = new Set(['world-basics', 'major-rivers', 'world-rest'])
 
@@ -515,7 +515,7 @@ export function neighborCamera(atlas: Atlas, fact: GeoFact): Camera | null {
       [Math.min(x1, ax1 + reach), Math.min(y1, ay1 + reach)],
     ]
   })
-  return cameraFor(unionBounds(list), 0.15, atlas.kind === 'us' ? 120 : 90)
+  return cameraFor(unionBounds(list), 0.15, atlas.kind !== 'world' ? 120 : 90)
 }
 
 /** Did this tap land on (or close to a tiny) one of these shapes? */
@@ -538,7 +538,7 @@ export function shapeAtTap(tap: Tap, candidates: Shape[]): Shape | null {
 
 /** Camera for fill-in: the whole map of the deck. */
 export function fillCamera(atlas: Atlas, facts: GeoFact[]): Camera {
-  if (atlas.kind === 'us') return FULL_CAMERA
+  if (atlas.kind !== 'world') return FULL_CAMERA
   return viewFor(atlas, facts[0])
 }
 
