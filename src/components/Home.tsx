@@ -1,4 +1,4 @@
-import { unitFinished } from '../lib/moves'
+import { leftToGoOver, unitFinished } from '../lib/moves'
 import { backupDue } from '../lib/persist'
 import { reportSeenThisWeek } from '../lib/weeklyReport'
 import { useState, type ReactNode } from 'react'
@@ -145,6 +145,8 @@ export function Home({
 
   const unit = getUnit(active.currentUnitId) ?? UNITS[0]
   const progress = unitProgress(active, unit.id)
+  const again = leftToGoOver(active, unit.id).length
+  const unitPct = again > 0 ? Math.round(((progress.introduced - again) / progress.total) * 100) : progress.pct
   const overall = overallMastery(active)
   const due = dueFacts(active).length
   const extrasDue = dueExtras(active).length
@@ -280,7 +282,7 @@ export function Home({
         </div>
         <div className="grid grid-cols-4 border-t border-white/10 bg-ocean-950/40">
           <MiniStat label="Streak" value={`${active.gentleStreak}d`} />
-          <MiniStat label="Unit" value={`${progress.pct}%`} />
+          <MiniStat label="Unit" value={`${unitPct}%`} />
           <MiniStat label="Mastered" value={`${overall.mastered}`} />
           <button
             type="button"
@@ -436,6 +438,8 @@ export function Home({
             const p = unitProgress(active, u.id)
             const current = u.id === active.currentUnitId
             const complete = unitFinished(active, u.id)
+            // Going over a stop again: show how much of it has had its second lesson.
+            const left = leftToGoOver(active, u.id).length
             return (
               <motion.li
                 key={u.id}
@@ -480,7 +484,9 @@ export function Home({
                       {complete
                         ? 'Complete ✓'
                         : unlocked
-                          ? `${p.strong}/${p.total} strong`
+                          ? left > 0
+                            ? `${p.introduced - left}/${p.total} again`
+                            : `${p.strong}/${p.total} strong`
                           : 'Locked'}
                     </div>
                   </div>
@@ -488,7 +494,9 @@ export function Home({
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-ocean-900/10">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-sea-300 to-amber"
-                        style={{ width: `${complete ? 100 : p.pct}%` }}
+                        style={{
+                          width: `${complete ? 100 : left > 0 ? ((p.introduced - left) / p.total) * 100 : p.pct}%`,
+                        }}
                       />
                     </div>
                   )}
