@@ -1,11 +1,17 @@
 export type FactKind =
   | 'state'
+  | 'province'
   | 'country'
   | 'continent'
   | 'ocean'
   | 'river'
   | 'mountain'
   | 'landmark'
+
+/** Kinds with their own outline and borders on a map: states, provinces and countries. */
+export function hasBorders(kind: FactKind): kind is 'state' | 'province' | 'country' {
+  return kind === 'state' || kind === 'province' || kind === 'country'
+}
 
 export type GeoFact = {
   id: string
@@ -76,18 +82,26 @@ export const UNITS: Unit[] = [
     unlockAfter: 'us-southwest',
   },
   {
+    id: 'canada-provinces',
+    title: 'Canada: Provinces',
+    subtitle: 'The ten provinces of Canada & their capitals',
+    order: 6,
+    theme: 'Canada',
+    unlockAfter: 'us-west',
+  },
+  {
     id: 'world-basics',
     title: 'Continents & Oceans',
     subtitle: 'The seven continents and five oceans',
-    order: 6,
+    order: 7,
     theme: 'World',
-    unlockAfter: 'us-west',
+    unlockAfter: 'canada-provinces',
   },
   {
     id: 'north-america',
     title: 'North America',
     subtitle: 'Countries & capitals of our continent',
-    order: 7,
+    order: 8,
     theme: 'Continents',
     unlockAfter: 'world-basics',
   },
@@ -95,7 +109,7 @@ export const UNITS: Unit[] = [
     id: 'caribbean',
     title: 'Caribbean Islands',
     subtitle: 'Small island nations of the eastern Caribbean',
-    order: 8,
+    order: 9,
     theme: 'Continents',
     unlockAfter: 'north-america',
   },
@@ -103,7 +117,7 @@ export const UNITS: Unit[] = [
     id: 'south-america',
     title: 'South America',
     subtitle: 'Andes, Amazon, and Atlantic coasts',
-    order: 9,
+    order: 10,
     theme: 'Continents',
     unlockAfter: 'caribbean',
   },
@@ -111,7 +125,7 @@ export const UNITS: Unit[] = [
     id: 'europe',
     title: 'Europe',
     subtitle: 'Countries & capitals across Europe',
-    order: 10,
+    order: 11,
     theme: 'Continents',
     unlockAfter: 'south-america',
   },
@@ -119,7 +133,7 @@ export const UNITS: Unit[] = [
     id: 'europe-north-central',
     title: 'Northern & Central Europe',
     subtitle: 'Baltic, Nordic, and tiny Alpine countries',
-    order: 11,
+    order: 12,
     theme: 'Continents',
     unlockAfter: 'europe',
   },
@@ -127,7 +141,7 @@ export const UNITS: Unit[] = [
     id: 'europe-south-east',
     title: 'Southeast Europe',
     subtitle: 'The Balkans, the Black Sea, and tiny Italian neighbors',
-    order: 12,
+    order: 13,
     theme: 'Continents',
     unlockAfter: 'europe-north-central',
   },
@@ -135,7 +149,7 @@ export const UNITS: Unit[] = [
     id: 'africa',
     title: 'Africa',
     subtitle: 'Countries & capitals across Africa',
-    order: 13,
+    order: 14,
     theme: 'Continents',
     unlockAfter: 'europe-south-east',
   },
@@ -143,7 +157,7 @@ export const UNITS: Unit[] = [
     id: 'africa-west',
     title: 'West Africa',
     subtitle: 'Sahara, Sahel, and the Gulf of Guinea',
-    order: 14,
+    order: 15,
     theme: 'Continents',
     unlockAfter: 'africa',
   },
@@ -151,7 +165,7 @@ export const UNITS: Unit[] = [
     id: 'africa-central-east',
     title: 'Central & East Africa',
     subtitle: 'Rainforests, the Great Lakes, and the Horn of Africa',
-    order: 15,
+    order: 16,
     theme: 'Continents',
     unlockAfter: 'africa-west',
   },
@@ -159,7 +173,7 @@ export const UNITS: Unit[] = [
     id: 'africa-south',
     title: 'Southern Africa',
     subtitle: 'Deserts, deltas, and Indian Ocean islands',
-    order: 16,
+    order: 17,
     theme: 'Continents',
     unlockAfter: 'africa-central-east',
   },
@@ -167,7 +181,7 @@ export const UNITS: Unit[] = [
     id: 'asia',
     title: 'Asia',
     subtitle: 'Countries & capitals across Asia',
-    order: 17,
+    order: 18,
     theme: 'Continents',
     unlockAfter: 'africa-south',
   },
@@ -175,7 +189,7 @@ export const UNITS: Unit[] = [
     id: 'asia-west-central',
     title: 'Middle East & Central Asia',
     subtitle: 'Arabian Peninsula and the Silk Road',
-    order: 18,
+    order: 19,
     theme: 'Continents',
     unlockAfter: 'asia',
   },
@@ -183,7 +197,7 @@ export const UNITS: Unit[] = [
     id: 'asia-south-east',
     title: 'More of Asia',
     subtitle: 'Himalayas, islands, and the Mekong',
-    order: 19,
+    order: 20,
     theme: 'Continents',
     unlockAfter: 'asia-west-central',
   },
@@ -191,7 +205,7 @@ export const UNITS: Unit[] = [
     id: 'world-rest',
     title: 'Oceania & Beyond',
     subtitle: 'Australia, Pacific islands, and more capitals',
-    order: 20,
+    order: 21,
     theme: 'World',
     unlockAfter: 'asia-south-east',
   },
@@ -199,7 +213,7 @@ export const UNITS: Unit[] = [
     id: 'major-rivers',
     title: 'Rivers, Mountains & Landmarks',
     subtitle: 'Great rivers, peaks, and famous places on Earth',
-    order: 21,
+    order: 22,
     theme: 'World',
     unlockAfter: 'world-rest',
   },

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, animate, motion, useReducedMotion } from 'framer-motion'
-import type { GeoFact } from '../data/curriculum'
+import { hasBorders, type GeoFact } from '../data/curriculum'
 import { RUSSIA_SPLIT_LON, WORLD_PLACES } from '../data/geo/worldCoords'
 import {
   FULL_CAMERA,
@@ -13,7 +13,7 @@ import {
   cameraFor,
   cameraToViewBox,
   centerLonFor,
-  isUsFact,
+  mapKindFor,
   linePath,
   loadTopo,
   neighborShapes,
@@ -81,6 +81,14 @@ const US_TRUE_CONTEXT: typeof US_CONTEXT = [
   { text: 'Pacific Ocean', at: [-148, 40], water: true },
 ]
 
+/** The Canada map only draws the provinces and territories. */
+const CANADA_CONTEXT: typeof US_CONTEXT = [
+  { text: 'United States', at: [-104, 47.6] },
+  { text: 'Pacific Ocean', at: [-134, 49.5], water: true },
+  { text: 'Atlantic Ocean', at: [-54, 43.8], water: true },
+  { text: 'Hudson Bay', at: [-87, 59.6], water: true },
+]
+
 type Geo = {
   atlas: Atlas
   shape: Shape | null
@@ -96,7 +104,8 @@ type Geo = {
 }
 
 function buildGeo(atlas: Atlas, fact: GeoFact): Geo {
-  const us = atlas.kind === 'us'
+  /** The U.S. or Canada map: one country fills it, so the camera stays further back */
+  const oneCountry = atlas.kind !== 'world'
   const shape = shapeForFact(atlas, fact)
   const point = pointForFact(atlas, fact)
   const place = WORLD_PLACES[fact.id]
@@ -126,18 +135,18 @@ function buildGeo(atlas: Atlas, fact: GeoFact): Geo {
   let region: Camera
   let close: Camera
   const boxBounds = place?.box ? boundsForBox(atlas, place.box) : null
-  if (shape && (fact.kind === 'state' || fact.kind === 'country')) {
+  if (shape && hasBorders(fact.kind)) {
     region =
-      us && centerLonFor(fact) === US_TRUE_LAYOUT
+      atlas.kind === 'us' && centerLonFor(fact) === US_TRUE_LAYOUT
         ? cameraFor(shape.bounds, 1.1, 560)
-        : cameraFor(shape.bounds, 0.75, us ? 300 : 150)
-    close = cameraFor(shape.bounds, 0.28, us ? 130 : 48)
+        : cameraFor(shape.bounds, atlas.kind === 'canada' ? 0.45 : 0.75, oneCountry ? 300 : 150)
+    close = cameraFor(shape.bounds, 0.28, oneCountry ? 130 : 48)
   } else if (boxBounds) {
     region = cameraFor(boxBounds, 0.04, 120)
     close = region
   } else if (point) {
-    region = cameraFor(boundsAround(point, us ? 150 : 85), 0, 120)
-    close = cameraFor(boundsAround(point, us ? 70 : 38), 0, 60)
+    region = cameraFor(boundsAround(point, oneCountry ? 150 : 85), 0, 120)
+    close = cameraFor(boundsAround(point, oneCountry ? 70 : 38), 0, 60)
   } else {
     region = FULL_CAMERA
     close = FULL_CAMERA
@@ -205,7 +214,7 @@ function pct(cam: Camera, p: [number, number], clamp = true) {
 export function PlaceTour({ fact, onFinished }: Props) {
   const gradId = useId()
   const reducedMotion = useReducedMotion()
-  const kind = isUsFact(fact) ? 'us' : 'world'
+  const kind = mapKindFor(fact)
   const trueLayout = kind === 'us' && centerLonFor(fact) === US_TRUE_LAYOUT
   const [atlas, setAtlas] = useState<Atlas | null>(null)
   const [failed, setFailed] = useState(false)
@@ -232,7 +241,7 @@ export function PlaceTour({ fact, onFinished }: Props) {
   const [landed, setLanded] = useState(false)
   useEffect(() => {
     let live = true
-    loadGlobe(kind === 'us')
+    loadGlobe(kind)
       .then((g) => live && setGlobe((was) => was ?? g))
       .catch(() => live && setGlobe('off'))
     return () => {
@@ -443,9 +452,16 @@ export function PlaceTour({ fact, onFinished }: Props) {
   /** Too small to see at this zoom, so it needs a ring around it. */
   const tiny =
     geo?.shape != null &&
-    (fact.kind === 'state' || fact.kind === 'country') &&
+    hasBorders(fact.kind) &&
     ((geo.shape.bounds[1][0] - geo.shape.bounds[0][0]) * MAP_W) / targetCam.w < 48 &&
     ((geo.shape.bounds[1][1] - geo.shape.bounds[0][1]) * MAP_H) / targetCam.h < 48
+  /** Its name tag would cover the whole province, so the tag hangs below it */
+  const underTag =
+    tiny ||
+    (geo?.shape != null &&
+      fact.kind === 'province' &&
+      ((geo.shape.bounds[1][0] - geo.shape.bounds[0][0]) * MAP_W) / targetCam.w < fact.name.length * 13 &&
+      ((geo.shape.bounds[1][1] - geo.shape.bounds[0][1]) * MAP_H) / targetCam.h < 120)
   const showPointMarker =
     geo?.point && !geo.shape && fact.kind !== 'continent' && !scene.showBeacon
   const russia = geo?.atlas.byKey.get('russia')
@@ -579,9 +595,9 @@ export function PlaceTour({ fact, onFinished }: Props) {
                   exit={{ opacity: 0, transition: { duration: 0.15 } }}
                   transition={{ duration: 0.3 }}
                 >
-                  {kind === 'us' &&
+                  {kind !== 'world' &&
                     !scene.cards &&
-                    (trueLayout ? US_TRUE_CONTEXT : US_CONTEXT).map((c) => {
+                    (kind === 'canada' ? CANADA_CONTEXT : trueLayout ? US_TRUE_CONTEXT : US_CONTEXT).map((c) => {
                       const p = geo.atlas.project(c.at[0], c.at[1])
                       if (!p) return null
                       if (c.text === 'Mexico' && targetCam.w > 800) return null
@@ -644,7 +660,7 @@ export function PlaceTour({ fact, onFinished }: Props) {
                       className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-ocean-950 px-3.5 py-1 text-sm font-extrabold text-sand-100 shadow-lg ring-2 ring-white/70 sm:text-lg"
                       style={pct(targetCam, geo.anchor)}
                       initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: geo.shape && !tiny ? 0 : 34 }}
+                      animate={{ opacity: 1, y: geo.shape && !underTag ? 0 : tiny ? 34 : 46 }}
                       transition={{ delay: 0.1 }}
                     >
                       {fact.name}

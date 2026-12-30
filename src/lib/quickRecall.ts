@@ -26,6 +26,7 @@ export type QuickSet = { id: string; title: string; icon: string; facts: GeoFact
 const SETS: { id: string; title: string; icon: string; has: (f: GeoFact) => boolean }[] = [
   { id: 'world', title: 'Continents & oceans', icon: '🌍', has: (f) => f.kind === 'continent' || f.kind === 'ocean' },
   { id: 'states', title: 'U.S. states', icon: '🇺🇸', has: (f) => f.kind === 'state' },
+  { id: 'provinces', title: 'Canada’s provinces', icon: '🍁', has: (f) => f.kind === 'province' },
   ...[
     ['North America', '🌎'],
     ['South America', '🦙'],
@@ -61,7 +62,7 @@ export function quickReady(explorer: Explorer): QuickSet[] {
 
 /** One frame for the whole minute, so nothing moves while the clock runs. */
 export function quickCamera(atlas: Atlas, set: QuickSet): Camera {
-  if (atlas.kind === 'us' || set.id === 'world') return FULL_CAMERA
+  if (atlas.kind !== 'world' || set.id === 'world') return FULL_CAMERA
   const list: Bounds[] = []
   for (const f of set.facts) {
     const shape = shapeForFact(atlas, f)

@@ -9,13 +9,15 @@ import type { Feature, Geometry, MultiLineString, Polygon } from 'geojson'
 import type { GeoFact } from '../data/curriculum'
 import { CONTINENT_OF, RUSSIA_SPLIT_LON, WORLD_PLACES } from '../data/geo/worldCoords'
 import {
+  MAP_OBJECT,
   countryMatchKey,
-  isUsFact,
   loadTopo,
+  mapKindFor,
   shapeForFact,
   shapeKeyForFact,
   type Atlas,
   type Camera,
+  type MapKind,
 } from './geoData'
 
 type Country = Feature<Geometry, { name?: string }>
@@ -24,13 +26,15 @@ export type GlobeData = {
   land: GeoPermissibleObjects
   borders: MultiLineString
   countries: Country[]
-  /** Only loaded for lessons about the U.S. states */
+  /** Only loaded for lessons about the U.S. states or Canada's provinces */
   states?: { borders: MultiLineString; features: Country[] }
 }
 
 export type GlobeTarget = {
   /** [longitude, latitude] the globe turns to */
   center: [number, number]
+  /** Where it flies down to, when the flat map behind it isn't centered on the place */
+  land?: [number, number]
   /** How far to zoom before the flat map takes over: degrees from the middle to the side */
   reach: number
   shapes: GeoPermissibleObjects[]
@@ -49,7 +53,7 @@ const BASE = import.meta.env?.BASE_URL ?? '/'
 // ── Map data ─────────────────────────────────────────────────────
 
 let worldPromise: Promise<GlobeData> | null = null
-let usPromise: Promise<GlobeData> | null = null
+const partsPromise: Partial<Record<MapKind, Promise<GlobeData>>> = {}
 
 /** Every nth point, keeping both ends: plenty for lines this small. */
 function thin(lines: MultiLineString, n: number): MultiLineString {
@@ -59,18 +63,20 @@ function thin(lines: MultiLineString, n: number): MultiLineString {
   }
 }
 
-export function globeDataFrom(world: Topology, us?: Topology): GlobeData {
+/** `parts`: the states or provinces map, for lessons about one of them. */
+export function globeDataFrom(world: Topology, parts?: Topology): GlobeData {
   const countries = world.objects.countries as GeometryCollection<{ name?: string }>
   const data: GlobeData = {
     land: feature(world, world.objects.land) as GeoPermissibleObjects,
     borders: mesh(world, countries as never, (a, b) => a !== b),
     countries: feature(world, countries).features as Country[],
   }
-  if (us) {
-    const states = us.objects.states as GeometryCollection<{ name?: string }>
+  if (parts) {
+    const name = MAP_OBJECT.canada in parts.objects ? MAP_OBJECT.canada : MAP_OBJECT.us
+    const states = parts.objects[name] as GeometryCollection<{ name?: string }>
     data.states = {
-      borders: thin(mesh(us, states as never, (a, b) => a !== b), 3),
-      features: feature(us, states).features as Country[],
+      borders: thin(mesh(parts, states as never, (a, b) => a !== b), 3),
+      features: feature(parts, states).features as Country[],
     }
   }
   return data
@@ -83,11 +89,13 @@ function loadWorld(): Promise<Topology> {
   })
 }
 
-export function loadGlobe(withStates: boolean): Promise<GlobeData> {
-  if (withStates) {
-    usPromise ??= Promise.all([loadWorld(), loadTopo('us')]).then(([w, us]) => globeDataFrom(w, us))
-    usPromise.catch(() => (usPromise = null))
-    return usPromise
+export function loadGlobe(kind: MapKind): Promise<GlobeData> {
+  if (kind !== 'world') {
+    const made = (partsPromise[kind] ??= Promise.all([loadWorld(), loadTopo(kind)]).then(([w, parts]) =>
+      globeDataFrom(w, parts),
+    ))
+    made.catch(() => delete partsPromise[kind])
+    return made
   }
   worldPromise ??= loadWorld().then((w) => globeDataFrom(w))
   worldPromise.catch(() => (worldPromise = null))
@@ -127,7 +135,7 @@ export function reachOf(atlas: Atlas, camera: Camera): number {
 function shapesFor(fact: GeoFact, data: GlobeData): Pick<GlobeTarget, 'shapes' | 'clipped'> {
   const shapes: GeoPermissibleObjects[] = []
   let clipped: GlobeTarget['clipped']
-  if (isUsFact(fact)) {
+  if (mapKindFor(fact) !== 'world') {
     const state = data.states?.features.find((f) => f.properties?.name === fact.name)
     if (state) shapes.push(state)
   } else if (fact.kind === 'country') {
@@ -148,24 +156,28 @@ function shapesFor(fact: GeoFact, data: GlobeData): Pick<GlobeTarget, 'shapes' |
 
 export function globeTargetFor(fact: GeoFact, atlas: Atlas, data: GlobeData, region: Camera): GlobeTarget {
   const place = WORLD_PLACES[fact.id]
-  const us = isUsFact(fact)
+  const states = mapKindFor(fact) !== 'world'
   const { shapes, clipped } = shapesFor(fact, data)
 
   // Aim at the middle of the shape on the flat map, so both maps agree on where it is.
   let center: [number, number] | null = null
   const flat = shapeForFact(atlas, fact)
   if (flat) center = atlas.invert(flat.cx, flat.cy)
-  if (!center && us && shapes[0]) center = geoCentroid(shapes[0] as never)
+  if (!center && states && shapes[0]) center = geoCentroid(shapes[0] as never)
   center ??= place?.at ?? [0, 20]
+
+  // Canada is so wide that its outer provinces never sit in the middle of the flat map.
+  const middle = atlas.kind === 'canada' ? atlas.invert(region.x + region.w / 2, region.y + region.h / 2) : null
 
   return {
     center,
+    ...(middle ? { land: middle } : {}),
     reach: reachOf(atlas, region),
     shapes,
     clipped,
     line: place?.line,
     lineColor: fact.id === 'lm-great-wall' ? '#b0703a' : fact.kind === 'landmark' ? '#ff8fb1' : '#4fb4f5',
-    states: us,
+    states,
     label: fact.name,
     lit: shapes.length === 1,
   }
@@ -182,7 +194,7 @@ export function spotTargetFor(
     center: spot.at,
     reach: reachOf(atlas, region),
     ...(spot.inside ? shapesFor(spot.inside, data) : { shapes: [] }),
-    states: spot.inside ? isUsFact(spot.inside) : false,
+    states: spot.inside ? mapKindFor(spot.inside) !== 'world' : false,
     label: spot.label,
     lit: false,
   }

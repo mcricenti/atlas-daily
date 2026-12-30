@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { jumpToUnit } from '../lib/moves'
 import { recordedClipKeys } from '../lib/narrator'
 import { CloudSaving } from './CloudSaving'
 import { PhotoCredits } from './PhotoCredits'
@@ -472,7 +473,7 @@ function ExplorerControls({
           <select
             value={explorer.currentUnitId}
             onChange={(e) => {
-              onUpdate({ ...explorer, currentUnitId: e.target.value })
+              onUpdate(jumpToUnit(explorer, e.target.value))
               flash('Current unit updated')
             }}
             className="rounded-xl border border-ocean-900/15 bg-sand-100 px-3 py-2 text-sm font-bold text-ocean-950"
@@ -822,6 +823,7 @@ function OfflinePack() {
       const urls = new Set<string>([
         `${BASE}`,
         `${BASE}geo/states-10m.json`,
+        `${BASE}geo/canada-provinces.json`,
         `${BASE}geo/countries-50m.json`,
         `${BASE}geo/countries-110m.json`,
         `${BASE}voice/manifest.json`,

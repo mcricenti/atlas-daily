@@ -1,4 +1,4 @@
-import { FACTS, formatPopulation, type GeoFact } from '../data/curriculum'
+import { FACTS, formatPopulation, hasBorders, type GeoFact } from '../data/curriculum'
 import { FUN_FACTS } from '../data/funFacts'
 import { neighborShapes, shapeForFact, type Atlas } from './geoData'
 import { flagUrl } from '../data/flags'
@@ -74,15 +74,33 @@ const US_REGION: Record<string, string> = {
   'us-west': 'the West',
 }
 
+const CANADA_REGION: Record<string, string> = {
+  'ca-bc': 'on the west coast of Canada',
+  'ca-ab': 'on the Prairies of Canada',
+  'ca-sk': 'on the Prairies of Canada',
+  'ca-mb': 'on the Prairies of Canada',
+  'ca-on': 'in Central Canada',
+  'ca-qc': 'in Central Canada',
+  'ca-nb': 'in Atlantic Canada',
+  'ca-ns': 'in Atlantic Canada',
+  'ca-pe': 'in Atlantic Canada',
+  'ca-nl': 'in Atlantic Canada',
+}
+
 const FIND_OVERRIDE: Record<string, string> = {
   'wr-greenland': 'It is a giant island in North America that belongs to Denmark.',
 }
 
 const COUNT_WORDS = ['', 'One thing', 'Two things', 'Three things', 'Four things']
 
-const STATES_BY_POPULATION = FACTS.filter(
-  (f) => f.kind === 'state' && typeof f.population === 'number',
-).sort((a, b) => b.population! - a.population!)
+const byPopulation = (kind: GeoFact['kind']) =>
+  FACTS.filter((f) => f.kind === kind && typeof f.population === 'number').sort(
+    (a, b) => b.population! - a.population!,
+  )
+const RANKED: Partial<Record<GeoFact['kind'], GeoFact[]>> = {
+  state: byPopulation('state'),
+  province: byPopulation('province'),
+}
 
 function ordinal(n: number) {
   const s = ['th', 'st', 'nd', 'rd']
@@ -93,16 +111,17 @@ function ordinal(n: number) {
 function populationCard(fact: GeoFact): TourCard | null {
   if (typeof fact.population !== 'number') return null
   const people = `About ${formatPopulation(fact.population)} people live here.`
-  if (fact.kind !== 'state') return { icon: '👪', label: 'People', text: people }
-  const rank = STATES_BY_POPULATION.findIndex((f) => f.id === fact.id) + 1
-  const total = STATES_BY_POPULATION.length
+  const ranked = RANKED[fact.kind]
+  if (!ranked) return { icon: '👪', label: 'People', text: people }
+  const rank = ranked.findIndex((f) => f.id === fact.id) + 1
+  const total = ranked.length
   const note =
     rank === 1
-      ? ' That is more than any other state!'
+      ? ` That is more than any other ${fact.kind}!`
       : rank === total
-        ? ' That is fewer than any other state!'
+        ? ` That is fewer than any other ${fact.kind}!`
         : rank > 0
-          ? ` It has the ${ordinal(rank)} most people of the ${total} states.`
+          ? ` It has the ${ordinal(rank)} most people of the ${total} ${fact.kind}s.`
           : ''
   return { icon: '👪', label: 'People', text: people + note }
 }
@@ -147,13 +166,16 @@ export function buildTour(fact: GeoFact, ctx: TourContext): TourScene[] {
     ? { icon: '💡', label: 'Fun fact', text: fun.fact }
     : null
 
-  if (fact.kind === 'state' || fact.kind === 'country') {
+  if (hasBorders(fact.kind)) {
     const isState = fact.kind === 'state'
+    const isProvince = fact.kind === 'province'
     const where =
       FIND_OVERRIDE[fact.id] ??
       (isState
         ? `It is in ${US_REGION[fact.unitId] ?? 'the United States'} of the United States.`
-        : `It is a country in ${fact.region}.`)
+        : isProvince
+          ? `It is a province ${CANADA_REGION[fact.id] ?? 'of Canada'}.`
+          : `It is a country in ${fact.region}.`)
 
     scenes.push({
       id: 'find',
@@ -173,7 +195,7 @@ export function buildTour(fact: GeoFact, ctx: TourContext): TourScene[] {
     if (ctx.photoCaption) scenes.push(photoScene(ctx.photoCaption))
 
     const n = ctx.neighborNames
-    const kindWord = isState ? 'state' : 'country'
+    const kindWord = isState ? 'state' : isProvince ? 'part of Canada' : 'country'
     let neighborCaption: string
     if (!ctx.hasShape) {
       neighborCaption = `${TheName} is so small that it is just a dot on our map. The ocean is all around it.`
@@ -186,6 +208,8 @@ export function buildTour(fact: GeoFact, ctx: TourContext): TourScene[] {
             : `${TheName} has no neighbors on land. The sea is all around it.`
     } else if (n.length === 1) {
       neighborCaption = `${TheName} touches just one other ${kindWord}: ${n[0]}.`
+    } else if (isProvince) {
+      neighborCaption = `${TheName} touches ${n.length} other parts of Canada: ${listNames(n)}.`
     } else {
       neighborCaption = `${TheName} has ${n.length} neighbors: ${listNames(n)}.`
     }
@@ -205,8 +229,8 @@ export function buildTour(fact: GeoFact, ctx: TourContext): TourScene[] {
         title: 'Capital',
         caption: same
           ? `Here is a surprise. The capital of ${name} is… ${fact.capital}! The city and the country share a name.`
-          : isState
-            ? `The star marks the capital. The capital of ${name} is ${fact.capital}. That is where the state’s leaders meet.`
+          : isState || isProvince
+            ? `The star marks the capital. The capital of ${name} is ${fact.capital}. That is where the ${fact.kind}’s leaders meet.`
             : `The star marks the capital. The capital of ${theName} is ${fact.capital}.`,
         camera: 'close',
         showCapital: true,
@@ -228,7 +252,9 @@ export function buildTour(fact: GeoFact, ctx: TourContext): TourScene[] {
 
     const cards: TourCard[] = []
     if (fun?.nick) cards.push({ icon: '🏷️', label: 'Nickname', text: fun.nick })
-    if (!isState) {
+    if (isProvince) {
+      cards.push({ icon: '🍁', label: 'Country', text: 'Canada' })
+    } else if (!isState) {
       cards.push({ icon: '🌍', label: 'Continent', text: fact.region })
     }
     const flag = flagUrl(fact.id)

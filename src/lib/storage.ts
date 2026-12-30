@@ -1,4 +1,5 @@
 import { FACTS, UNITS, factsForUnit, getUnit, isStarterUnit, STARTER_UNITS } from '../data/curriculum'
+import { applyMoves, doneGoingOver, leftToGoOver, unitFinished, type GoOver } from './moves'
 import { newCard, type CardState } from './srs'
 
 export type VisitedPin = {
@@ -64,6 +65,8 @@ export type Explorer = {
   resetAt?: number
   /** The last day (YYYY-MM-DD) coins were given for finishing a lesson, so it happens once a day */
   tryCoinDay?: string
+  /** Moved back on the trail: what is left to go over again (see lib/moves.ts) */
+  again?: GoOver
 }
 
 /** Read-aloud is on unless a grown-up (or the child) turned it off for this explorer. */
@@ -88,6 +91,8 @@ export type AppState = {
   cloud?: CloudLink
   /** Explorers deleted on this tablet, so a cloud copy doesn't bring them back */
   deletedExplorerIds?: string[]
+  /** One-time trail moves this tablet has done (see lib/moves.ts) */
+  movesDone?: string[]
 }
 
 export type CloudLink = {
@@ -154,6 +159,7 @@ export function normalizeState(raw: unknown): AppState {
         ? { ...parsed.cloud, revs: parsed.cloud.revs ?? {} }
         : undefined,
     deletedExplorerIds: Array.isArray(parsed.deletedExplorerIds) ? parsed.deletedExplorerIds : [],
+    movesDone: Array.isArray(parsed.movesDone) ? parsed.movesDone : [],
   }
 }
 
@@ -170,7 +176,7 @@ export function loadState(): AppState {
   }
   if (!raw) return emptyState()
   try {
-    const state = normalizeState(JSON.parse(raw))
+    const state = applyMoves(normalizeState(JSON.parse(raw)))
     keepStartOfDayCopy(raw)
     return state
   } catch {
@@ -216,7 +222,7 @@ export function loadStartOfDayCopy(): { t: number; state: AppState } | null {
     if (!existing) return null
     const parsed = JSON.parse(existing) as { t?: number; raw?: string }
     if (!parsed.raw || !parsed.t) return null
-    return { t: parsed.t, state: normalizeState(JSON.parse(parsed.raw)) }
+    return { t: parsed.t, state: applyMoves(normalizeState(JSON.parse(parsed.raw))) }
   } catch {
     return null
   }
@@ -322,8 +328,10 @@ export function isUnitUnlocked(explorer: Explorer, unitId: string): boolean {
   if (!unit.unlockAfter) return true
   if (explorer.completedUnits.includes(unit.unlockAfter)) return true
   // Also unlock any unit earlier in the trail than the explorer's current unit
+  // (or the one reached before a move back)
   const currentOrder = getUnit(explorer.currentUnitId)?.order ?? 1
-  if (unit.order <= currentOrder) return true
+  const reachedOrder = getUnit(explorer.again?.reached ?? '')?.order ?? 1
+  if (unit.order <= Math.max(currentOrder, reachedOrder)) return true
   // Also unlock if previous unit is mostly strong
   const prev = unitProgress(explorer, unit.unlockAfter)
   return prev.pct >= 70 && prev.introduced >= prev.total
@@ -349,7 +357,13 @@ export function nextUnitId(explorer: Explorer, unitId: string): string | undefin
     }
     return (UNITS.find((u) => !explorer.completedUnits.includes(u.id)) ?? UNITS[0]).id
   }
-  return UNITS.find((u) => u.unlockAfter === unitId)?.id
+  // Past any stop that is already finished, which would have nothing new to teach.
+  let following = UNITS.find((u) => u.unlockAfter === unitId)
+  while (following && unitFinished(explorer, following.id)) {
+    const last = following.id
+    following = UNITS.find((u) => u.unlockAfter === last)
+  }
+  return following?.id
 }
 
 /**
@@ -377,6 +391,7 @@ export function unitReadyForPlacement(explorer: Explorer, unitId?: string) {
   return (
     progress.introduced >= progress.total &&
     progress.pct >= 70 &&
+    leftToGoOver(explorer, id).length === 0 &&
     !cleared &&
     !explorer.completedUnits.includes(id)
   )
@@ -387,7 +402,7 @@ export function markPlacementCleared(
   unitId: string,
 ): Explorer {
   const next = {
-    ...explorer,
+    ...doneGoingOver(explorer, unitId),
     placementClearedUnits: [
       ...new Set([...(explorer.placementClearedUnits ?? []), unitId]),
     ],
@@ -406,7 +421,7 @@ export function markPlacementCleared(
 }
 
 export function maybeAdvanceUnit(explorer: Explorer): Explorer {
-  const next = {
+  let next: Explorer = {
     ...explorer,
     placementClearedUnits: [...(explorer.placementClearedUnits ?? [])],
   }
@@ -423,9 +438,11 @@ export function maybeAdvanceUnit(explorer: Explorer): Explorer {
     progress.introduced >= progress.total &&
     progress.pct >= 70 &&
     gateOk &&
-    !next.completedUnits.includes(next.currentUnitId)
+    leftToGoOver(next, next.currentUnitId).length === 0 &&
+    !unitFinished(next, next.currentUnitId)
   ) {
-    next.completedUnits = [...next.completedUnits, next.currentUnitId]
+    next = doneGoingOver(next, next.currentUnitId)
+    next.completedUnits = [...new Set([...next.completedUnits, next.currentUnitId])]
     const following = nextUnitId(next, next.currentUnitId)
     if (following) {
       next.currentUnitId = following

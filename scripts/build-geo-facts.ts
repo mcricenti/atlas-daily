@@ -1,5 +1,5 @@
 /**
- * Works out borders and areas for every state and country from the map files,
+ * Works out borders and areas for every state, province and country from the map files,
  * and writes src/data/geo/geoFacts.ts.  Run after changing the map or the facts:
  *   npx tsx scripts/build-geo-facts.ts
  */
@@ -8,33 +8,33 @@ import { fileURLToPath } from 'node:url'
 import { feature } from 'topojson-client'
 import { geoArea } from 'd3-geo'
 import { FACTS } from '../src/data/curriculum'
-import { buildAtlas, isUsFact, shapeKeyForFact } from '../src/lib/geoData'
+import { MAP_OBJECT, buildAtlas, mapKindFor, shapeKeyForFact } from '../src/lib/geoData'
 
 const root = fileURLToPath(new URL('..', import.meta.url)) + '/'
 const read = (p: string) => JSON.parse(readFileSync(root + p, 'utf8'))
-const topo = { us: read('public/geo/states-10m.json'), world: read('public/geo/countries-50m.json') }
+const topo = { us: read('public/geo/states-10m.json'), canada: read('public/geo/canada-provinces.json'), world: read('public/geo/countries-50m.json') }
 
 const SQ_MI_PER_STERADIAN = (3958.8 * 3958.8)
 const out: Record<string, { neighbors: string[]; borderNames: string[]; areaSqMi: number }> = {}
 
-for (const kind of ['us', 'world'] as const) {
+for (const kind of ['us', 'canada', 'world'] as const) {
   const t = topo[kind]
   const atlas = buildAtlas(t, kind)
-  const obj = t.objects[kind === 'us' ? 'states' : 'countries']
+  const obj = t.objects[MAP_OBJECT[kind]]
   const features = (feature(t, obj) as any).features as any[]
   const areaByKey = new Map<string, number>()
   for (const f of features) {
-    const key = kind === 'us' ? f.properties.name : atlas.shapes.find((s) => s.name === f.properties.name)?.key
+    const key = kind !== 'world' ? f.properties.name : atlas.shapes.find((s) => s.name === f.properties.name)?.key
     if (key) areaByKey.set(key, (areaByKey.get(key) ?? 0) + geoArea(f) * SQ_MI_PER_STERADIAN)
   }
   for (const fact of FACTS) {
-    if ((kind === 'us') !== isUsFact(fact)) continue
+    if (mapKindFor(fact) !== kind) continue
     const key = shapeKeyForFact(fact)
     if (!key || !atlas.byKey.has(key)) continue
     const nKeys = atlas.neighbors.get(key) ?? []
     const neighborFacts = FACTS.filter((f) => {
       const k = shapeKeyForFact(f)
-      return k && nKeys.includes(k) && isUsFact(f) === isUsFact(fact)
+      return k && nKeys.includes(k) && mapKindFor(f) === kind
     }).map((f) => f.id)
     out[fact.id] = {
       neighbors: neighborFacts,

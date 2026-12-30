@@ -9,8 +9,10 @@ import {
   buildAtlas,
   isUsFact,
   loadTopo,
+  mapKindFor,
   shapeKeyForFact,
   type Atlas,
+  type MapKind,
 } from '../lib/geoData'
 import { playStamp } from '../lib/sfx'
 import { masteryLabel } from '../lib/srs'
@@ -18,7 +20,7 @@ import { trophyFor, type Explorer, type VisitedPin } from '../lib/storage'
 import { TourModal } from './TourModal'
 import { TrophyIcon } from './Trophy'
 
-type Tab = 'us' | 'world' | 'passport' | 'trips' | 'trophies'
+type Tab = MapKind | 'passport' | 'trips' | 'trophies'
 
 type Level = 'new' | 'learning' | 'strong' | 'mastered'
 
@@ -65,6 +67,7 @@ export function MyAtlas({ explorer, onUpdate, onBack }: Props) {
   }
 
   const states = FACTS.filter(isUsFact)
+  const provinces = FACTS.filter((f) => f.kind === 'province')
   const countries = FACTS.filter((f) => f.kind === 'country')
   const coloredStates = states.filter((f) => levelOf(explorer, f.id) !== 'new').length
   const stamps = countries.filter((f) => stamped(explorer, f.id)).length
@@ -85,6 +88,11 @@ export function MyAtlas({ explorer, onUpdate, onBack }: Props) {
 
   const tabs: { id: Tab; label: string; count: string }[] = [
     { id: 'us', label: 'U.S. map', count: `${coloredStates}/50` },
+    {
+      id: 'canada',
+      label: 'Canada map',
+      count: `${provinces.filter((f) => levelOf(explorer, f.id) !== 'new').length}/${provinces.length}`,
+    },
     {
       id: 'world',
       label: 'World map',
@@ -110,11 +118,11 @@ export function MyAtlas({ explorer, onUpdate, onBack }: Props) {
           {getAvatarEmoji(explorer.avatar)} {explorer.name}&apos;s world
         </h1>
         <p className="mt-2 text-ocean-800/80">
-          Every place you learn colors in — tap any state or country to watch its tour or pin family trips!
+          Every place you learn colors in — tap any state, province or country to watch its tour or pin family trips!
         </p>
       </header>
 
-      <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-5" role="tablist">
+      <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6" role="tablist">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -137,7 +145,7 @@ export function MyAtlas({ explorer, onUpdate, onBack }: Props) {
       </div>
 
       <div className="mt-5">
-        {(tab === 'us' || tab === 'world') && (
+        {(tab === 'us' || tab === 'canada' || tab === 'world') && (
           <>
             <MasteryMap
               key={`${tab}-${theme.id}`}
@@ -216,7 +224,7 @@ function MasteryMap({
   levelColor,
   onPick,
 }: {
-  kind: 'us' | 'world'
+  kind: MapKind
   explorer: Explorer
   levelColor: Record<Level, string>
   onPick: (f: GeoFact) => void
@@ -237,7 +245,7 @@ function MasteryMap({
   const factByKey = useMemo(() => {
     const m = new Map<string, GeoFact>()
     for (const f of FACTS) {
-      if ((kind === 'us') !== isUsFact(f)) continue
+      if (mapKindFor(f) !== kind) continue
       const k = shapeKeyForFact(f)
       if (k) m.set(k, f)
     }
@@ -309,17 +317,17 @@ function MasteryMap({
               <circle
                 cx={s.cx}
                 cy={s.cy}
-                r={kind === 'us' ? 10 : 7}
+                r={kind !== 'world' ? 10 : 7}
                 fill={pin.status === 'visited' ? '#ffd23f' : '#e07a5f'}
                 stroke="#06262f"
                 strokeWidth={1.6}
               />
               <text
                 x={s.cx}
-                y={s.cy + (kind === 'us' ? 4 : 3)}
+                y={s.cy + (kind !== 'world' ? 4 : 3)}
                 textAnchor="middle"
                 style={{
-                  fontSize: kind === 'us' ? 11 : 8,
+                  fontSize: kind !== 'world' ? 11 : 8,
                   fontWeight: 900,
                   fill: pin.status === 'visited' ? '#06262f' : '#ffffff',
                   pointerEvents: 'none',
@@ -536,6 +544,7 @@ function FamilyTrips({
   const visitedPlaces = FACTS.filter((f) => visited[f.id]?.status === 'visited')
   const wishPlaces = FACTS.filter((f) => visited[f.id]?.status === 'wishlist')
   const visitedStates = visitedPlaces.filter(isUsFact).length
+  const visitedProvinces = visitedPlaces.filter((f) => f.kind === 'province').length
   const visitedCountries = visitedPlaces.filter((f) => f.kind === 'country').length
 
   const matches = query.trim()
@@ -551,7 +560,10 @@ function FamilyTrips({
           <div>
             <h2 className="font-display text-xl text-ocean-950">Places our family has explored</h2>
             <p className="text-sm font-semibold text-ocean-700">
-              {visitedStates} U.S. {visitedStates === 1 ? 'state' : 'states'} · {visitedCountries}{' '}
+              {visitedStates} U.S. {visitedStates === 1 ? 'state' : 'states'} ·{' '}
+              {visitedProvinces > 0 &&
+                `${visitedProvinces} Canadian ${visitedProvinces === 1 ? 'province' : 'provinces'} · `}
+              {visitedCountries}{' '}
               {visitedCountries === 1 ? 'country' : 'countries'} visited · {wishPlaces.length} on wish list
             </p>
           </div>
@@ -560,7 +572,7 @@ function FamilyTrips({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search any state, country, or landmark to pin a trip…"
+            placeholder="Search any state, province, country, or landmark to pin a trip…"
             className="w-full rounded-2xl border-2 border-ocean-900/10 bg-sand-100 px-4 py-2.5 text-sm font-semibold outline-none focus:border-sea-300"
           />
           {matches.length > 0 && (
@@ -604,7 +616,7 @@ function FamilyTrips({
         <h3 className="font-display text-lg text-ocean-950">★ Places we&apos;ve visited ({visitedPlaces.length})</h3>
         {visitedPlaces.length === 0 ? (
           <p className="mt-2 text-sm text-ocean-800/80">
-            Tap any state or country on the map (or search above) to mark where your family has traveled!
+            Tap any state, province or country on the map (or search above) to mark where your family has traveled!
           </p>
         ) : (
           <div className="mt-3 grid gap-2 sm:grid-cols-2">

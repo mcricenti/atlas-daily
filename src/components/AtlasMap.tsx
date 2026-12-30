@@ -4,7 +4,7 @@ import { geoAlbersUsa, geoEquirectangular, geoPath } from 'd3-geo'
 import type { Topology } from 'topojson-specification'
 import type { FeatureCollection, Geometry } from 'geojson'
 import type { GeoFact } from '../data/curriculum'
-import { FACTS } from '../data/curriculum'
+import { FACTS, hasBorders } from '../data/curriculum'
 import { CAPITAL_COORDS } from '../data/geo/capitalCoords'
 import { WORLD_PLACES } from '../data/geo/worldCoords'
 import {
@@ -16,6 +16,7 @@ import {
   cameraFor,
   cameraToViewBox,
   loadTopo,
+  mapKindFor,
   shapeForFact,
   unionBounds,
 } from '../lib/geoData'
@@ -523,12 +524,15 @@ function WorldAtlasMap({
   const gradId = useId()
   const canTap = interactive && !disabled
   const hideNames = labelMode === 'none'
+  // Provinces are drawn on the map of Canada. (Only a U.S. map that failed to load brings states here.)
+  const kind = options.length > 0 && options.every((o) => o.kind === 'province') ? mapKindFor(options[0]) : 'world'
+  const mapName = kind === 'canada' ? 'Map of Canada' : 'World map'
   const [topo, setTopo] = useState<Topology | null>(null)
   const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
     let cancelled = false
-    loadTopo('world')
+    loadTopo(kind)
       .then((data) => {
         if (!cancelled) setTopo(data)
       })
@@ -538,11 +542,11 @@ function WorldAtlasMap({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [kind])
 
   const view = useMemo(() => {
     if (!topo) return null
-    const atlas = buildAtlas(topo, 'world', centerLonForOptions(options))
+    const atlas = buildAtlas(topo, kind, kind === 'world' ? centerLonForOptions(options) : 0)
     const spots = options
       .map((fact) => ({
         fact,
@@ -556,9 +560,9 @@ function WorldAtlasMap({
       ? cameraFor(
           unionBounds(
             spots.map((s) =>
-              s.shape && s.fact.kind === 'country'
+              s.shape && hasBorders(s.fact.kind)
                 ? s.shape.bounds
-                : boundsAround(s.anchor, s.fact.kind === 'country' ? 24 : 70),
+                : boundsAround(s.anchor, hasBorders(s.fact.kind) ? 24 : 70),
             ),
           ),
           0.16,
@@ -569,7 +573,7 @@ function WorldAtlasMap({
       spots.filter((s) => s.shape).map((s) => [s.shape!.key, s.fact]),
     )
     return { atlas, spots, cam, factByShape }
-  }, [topo, options])
+  }, [topo, options, kind])
 
   if (loadError) {
     return (
@@ -589,7 +593,7 @@ function WorldAtlasMap({
   if (!view) {
     return (
       <div className="flex h-[280px] items-center justify-center rounded-3xl bg-[#0b3d4a] text-sm font-bold text-[#b8ebe0]">
-        Loading world map…
+        {kind === 'canada' ? 'Loading the map of Canada…' : 'Loading world map…'}
       </div>
     )
   }
@@ -615,7 +619,7 @@ function WorldAtlasMap({
           large ? 'max-h-[min(72vh,760px)]' : 'max-h-[460px]'
         }`}
         role="img"
-        aria-label="World map"
+        aria-label={mapName}
       >
         <defs>
           <radialGradient id={`${gradId}-sea`} cx="50%" cy="45%" r="75%">
@@ -742,7 +746,7 @@ function WorldAtlasMap({
       </svg>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#06262f]/55 to-transparent px-4 pb-3 pt-10">
         <p className="text-center text-xs font-semibold tracking-wide text-[#b8ebe0] sm:text-sm">
-          {canTap ? 'Tap the correct place' : 'World map'}
+          {canTap ? 'Tap the correct place' : mapName}
         </p>
       </div>
     </div>

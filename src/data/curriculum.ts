@@ -1,7 +1,8 @@
 export type { FactKind, GeoFact, Unit } from './curriculum-types'
-export { UNITS, STARTER_UNITS, formatPopulation } from './curriculum-types'
+export { UNITS, STARTER_UNITS, formatPopulation, hasBorders } from './curriculum-types'
 import { STARTER_UNITS, UNITS, type GeoFact, type Unit } from './curriculum-types'
 import { FACTS_US } from './curriculum-facts-us'
+import { FACTS_CANADA } from './curriculum-facts-canada'
 import { FACTS_INTL_A } from './curriculum-facts-intl-a'
 import { FACTS_INTL_B } from './curriculum-facts-intl-b'
 import { FACTS_ASIA_WORLD } from './curriculum-facts-asia-world'
@@ -9,6 +10,7 @@ import { FACTS_MORE } from './curriculum-facts-more'
 
 export const FACTS: GeoFact[] = [
   ...FACTS_US,
+  ...FACTS_CANADA,
   ...FACTS_INTL_A,
   ...FACTS_INTL_B,
   ...FACTS_ASIA_WORLD,

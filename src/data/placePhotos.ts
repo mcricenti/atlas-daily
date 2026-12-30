@@ -20,6 +20,16 @@ export type PhotoRow = [
 ]
 
 export const PLACE_PHOTOS: Record<string, PhotoRow> = {
+  'ca-bc': ['Vancouver_Skyline_and_Mountains.jpg', '59', 4416, 2480, 'Kyle Pearce / DIY Genius', 'CC BY-SA 2.0', 'Snowy mountains rise right behind the city of Vancouver.'],
+  'ca-ab': ['Peyto_Lake-Banff_NP-Canada.jpg', '91', 4150, 2467, 'Tobias Alt, Tobi 87', 'CC BY-SA 4.0', 'Peyto Lake in Banff National Park is a bright blue-green.'],
+  'ca-sk': ['Indian_Head_elevator_(4020496511).jpg', 'f6', 1600, 1200, 'runran', 'CC BY-SA 2.0', 'Tall wooden elevators like this one stored grain from nearby farms.'],
+  'ca-mb': ['Polar_Bear_-_Churchill,_Manitoba_(39489856350).jpg', '7e', 3888, 2592, 'TravelingOtter', 'CC BY 2.0', 'This polar bear is walking along the shore near Churchill.'],
+  'ca-on': ['Toronto_-_ON_-_Toronto_Skyline2.jpg', 'c6', 3638, 2452, 'Taxiarchos228', 'CC BY-SA 3.0', 'The CN Tower stands high above Toronto and Lake Ontario.'],
+  'ca-qc': ['Chateau_Frontenac_at_dusk_in_Quebec_City.jpg', '2a', 7541, 5091, 'Wilfredo Rodríguez (Wilfredor)', 'CC0', 'This hotel in Quebec City, the Château Frontenac, looks like a castle.'],
+  'ca-nb': ['Flowerpot_sea_stacks_and_the_Bay_of_Fundy_at_low_tide,_Hopewell_Rocks,_Hopewell_Cape,_New_Brunswick.jpg', 'a1', 4001, 2994, 'Z3lvs', 'CC0', 'At low tide you can walk around the Hopewell Rocks on the sea floor.'],
+  'ca-ns': ['Peggys_Cove_-_NS_-_Leuchtturm.jpg', 'f9', 3685, 2470, 'Taxiarchos228', 'CC BY-SA 3.0', 'The lighthouse at Peggy’s Cove stands on smooth, giant rocks.'],
+  'ca-pe': ['Prince_edward_island_cavendish_red_cliffs.JPG', 'eb', 3872, 2592, 'chensiyuan', 'CC BY-SA 4.0', 'The cliffs at Cavendish are red, just like the soil.'],
+  'ca-nl': ['Newfoundland_Iceberg_just_off_Exploits_Island.jpg', 'e6', 3264, 2448, 'Shawn', 'CC BY-SA 2.0', 'An iceberg floats past Newfoundland in the cold Atlantic Ocean.'],
   'us-me': ['Portland_Head_Light_-_Cape_Elizabeth_-_Maine_-_USA.jpg', '41', 8155, 5436, 'Chuck Homler d/b/a Focus On Wildlife', 'CC BY-SA 4.0', 'This lighthouse, Portland Head Light, warns ships away from Maine’s rocky coast.'],
   'us-nh': ['White_Mountains_12_30_09_81.jpg', '2e', 3872, 2592, 'Harvey Barrison', 'CC BY-SA 2.0', 'Snow covers the White Mountains in winter.'],
   'us-vt': ['Stowe_VT_1-30-2026a.jpg', 'da', 8192, 4608, 'Ascended Dreamer', 'CC BY-SA 4.0', 'People come to Stowe, Vermont, for its snowy mountains and forests.'],

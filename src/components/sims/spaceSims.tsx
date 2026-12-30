@@ -154,7 +154,7 @@ export function SpinSim({ spec, explorer, onWin, still }: SimProps & Spec<'spin'
 
   useEffect(() => {
     let live = true
-    loadGlobe(false)
+    loadGlobe('world')
       .then((g) => live && setData(g))
       .catch(() => undefined)
     return () => {

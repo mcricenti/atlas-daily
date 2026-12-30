@@ -48,6 +48,7 @@ export function Globe({
   // Tilt with the place, but never so far that north stops feeling like "up".
   const [lon, rawLat] = target.center
   const lat = Math.min(Math.max(rawLat, -62), 62)
+  const [landLon, landLat] = target.land ?? target.center
 
   useEffect(() => {
     const box = boxRef.current
@@ -116,8 +117,8 @@ export function Globe({
           if (!still) {
             const k = easeInOut(t)
             render({
-              lon: mix(from.lon, lon, Math.min(1, k * 1.6)),
-              lat: mix(from.lat, rawLat, Math.min(1, k * 1.6)),
+              lon: mix(from.lon, landLon, Math.min(1, k * 1.6)),
+              lat: mix(from.lat, landLat, Math.min(1, k * 1.6)),
               zoom: Math.exp(mix(Math.log(from.zoom), Math.log(to), k)),
             })
           }
@@ -130,7 +131,7 @@ export function Globe({
       cancelAnimationFrame(raf)
       watch?.disconnect()
     }
-  }, [data, target, dive, still, lon, lat, rawLat])
+  }, [data, target, dive, still, lon, lat, landLon, landLat])
 
   // The target ends up in the middle, a little off when the tilt was held back.
   const tilt = ((rawLat - lat) * Math.PI) / 180
