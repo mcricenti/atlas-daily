@@ -33,6 +33,8 @@ export type GlobeData = {
 export type GlobeTarget = {
   /** [longitude, latitude] the globe turns to */
   center: [number, number]
+  /** Where it flies down to, when the flat map behind it isn't centered on the place */
+  land?: [number, number]
   /** How far to zoom before the flat map takes over: degrees from the middle to the side */
   reach: number
   shapes: GeoPermissibleObjects[]
@@ -164,8 +166,12 @@ export function globeTargetFor(fact: GeoFact, atlas: Atlas, data: GlobeData, reg
   if (!center && states && shapes[0]) center = geoCentroid(shapes[0] as never)
   center ??= place?.at ?? [0, 20]
 
+  // Canada is so wide that its outer provinces never sit in the middle of the flat map.
+  const middle = atlas.kind === 'canada' ? atlas.invert(region.x + region.w / 2, region.y + region.h / 2) : null
+
   return {
     center,
+    ...(middle ? { land: middle } : {}),
     reach: reachOf(atlas, region),
     shapes,
     clipped,
