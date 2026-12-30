@@ -455,6 +455,13 @@ export function PlaceTour({ fact, onFinished }: Props) {
     hasBorders(fact.kind) &&
     ((geo.shape.bounds[1][0] - geo.shape.bounds[0][0]) * MAP_W) / targetCam.w < 48 &&
     ((geo.shape.bounds[1][1] - geo.shape.bounds[0][1]) * MAP_H) / targetCam.h < 48
+  /** Its name tag would cover the whole province, so the tag hangs below it */
+  const underTag =
+    tiny ||
+    (geo?.shape != null &&
+      fact.kind === 'province' &&
+      ((geo.shape.bounds[1][0] - geo.shape.bounds[0][0]) * MAP_W) / targetCam.w < fact.name.length * 13 &&
+      ((geo.shape.bounds[1][1] - geo.shape.bounds[0][1]) * MAP_H) / targetCam.h < 120)
   const showPointMarker =
     geo?.point && !geo.shape && fact.kind !== 'continent' && !scene.showBeacon
   const russia = geo?.atlas.byKey.get('russia')
@@ -653,7 +660,7 @@ export function PlaceTour({ fact, onFinished }: Props) {
                       className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-ocean-950 px-3.5 py-1 text-sm font-extrabold text-sand-100 shadow-lg ring-2 ring-white/70 sm:text-lg"
                       style={pct(targetCam, geo.anchor)}
                       initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: geo.shape && !tiny ? 0 : 34 }}
+                      animate={{ opacity: 1, y: geo.shape && !underTag ? 0 : tiny ? 34 : 46 }}
                       transition={{ delay: 0.1 }}
                     >
                       {fact.name}
