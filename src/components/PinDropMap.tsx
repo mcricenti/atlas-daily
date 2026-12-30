@@ -17,6 +17,7 @@ import {
   centerLonFor,
   isUsFact,
   loadTopo,
+  mapKindFor,
   pointForFact,
   shapeForFact,
   shapeKeyForFact,
@@ -50,7 +51,7 @@ export function PinDropMap({
   mapThemeId,
   onDrop,
 }: Props) {
-  const kind = isUsFact(fact) ? 'us' : 'world'
+  const kind = mapKindFor(fact)
   const theme = getMapTheme(mapThemeId)
   const [topo, setTopo] = useState<Topology | null>(null)
   const [pin, setPin] = useState<[number, number] | null>(null)
@@ -82,14 +83,14 @@ export function PinDropMap({
         const s = shapeForFact(atlas, f)
         if (s) return s.bounds
         const a = anchorForFact(atlas, f)
-        return a ? boundsAround(a, kind === 'us' ? 40 : 30) : null
+        return a ? boundsAround(a, kind !== 'world' ? 40 : 30) : null
       })
       .filter((b): b is NonNullable<typeof b> => Boolean(b))
 
     const cam =
       fact.kind === 'continent' || fact.kind === 'ocean' || !boundsList.length
         ? FULL_CAMERA
-        : cameraFor(unionBounds(boundsList), 0.16, kind === 'us' ? 320 : 240)
+        : cameraFor(unionBounds(boundsList), 0.16, kind !== 'world' ? 320 : 240)
 
     return { atlas, targetPt, targetShape, cam }
   }, [topo, kind, fact, regionFacts])
@@ -105,8 +106,8 @@ export function PinDropMap({
   const { atlas, targetPt, cam } = view
   const k = cam.w / MAP_W
   const targetShapeKey = shapeKeyForFact(fact)
-  const bullseyeMiles = kind === 'us' ? 90 : 180
-  const passMiles = kind === 'us' ? 230 : 440
+  const bullseyeMiles = kind !== 'world' ? 90 : 180
+  const passMiles = kind !== 'world' ? 230 : 440
 
   function handleTap(e: React.PointerEvent<SVGSVGElement>) {
     if (disabled || pin) return
@@ -135,7 +136,7 @@ export function PinDropMap({
       distMiles = Math.round(geoDistance(trueLL, dropLL) * EARTH_RADIUS_MILES)
     } else {
       const px = Math.hypot(dropped[0] - targetPt![0], dropped[1] - targetPt![1]) / k
-      distMiles = Math.round(px * (kind === 'us' ? 6 : 22))
+      distMiles = Math.round(px * (kind !== 'world' ? 6 : 22))
     }
 
     const ok = distMiles <= passMiles || insideShape

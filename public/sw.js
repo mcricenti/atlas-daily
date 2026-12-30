@@ -7,7 +7,7 @@ const PHOTO_HOSTS = ['thumb.wikimedia.org', 'upload.wikimedia.org']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(['./', 'geo/states-10m.json', 'geo/countries-50m.json', 'geo/countries-110m.json'])),
+    caches.open(CACHE).then((cache) => cache.addAll(['./', 'geo/states-10m.json', 'geo/canada-provinces.json', 'geo/countries-50m.json', 'geo/countries-110m.json'])),
   )
   self.skipWaiting()
 })

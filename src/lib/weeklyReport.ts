@@ -46,7 +46,7 @@ export function weeklyReport(explorer: Explorer, now = Date.now()): WeeklyReport
   const share = (list: typeof log) => (list.length ? list.filter((l) => l.ok).length / list.length : null)
 
   const learned = explorer.introduced
-    .map((id) => ({ fact: getFact(id), at: explorer.cards[id]?.introducedAt ?? 0 }))
+    .map((id) => ({ fact: getFact(id), at: explorer.cards[id]?.touredAt ?? explorer.cards[id]?.introducedAt ?? 0 }))
     .filter((x): x is { fact: GeoFact; at: number } => Boolean(x.fact) && x.at >= from && x.at < now)
     .sort((a, b) => a.at - b.at)
     .map((x) => x.fact)

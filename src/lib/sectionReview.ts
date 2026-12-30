@@ -33,6 +33,7 @@ export type SectionReviewSheet = {
 function placeLabelFor(facts: GeoFact[]): string {
   const kinds = new Set(facts.map((f) => f.kind))
   if (kinds.has('state')) return 'State'
+  if (kinds.has('province')) return 'Province'
   if (kinds.has('country')) return 'Country'
   if (kinds.has('continent')) return 'Continent'
   if (kinds.has('ocean')) return 'Ocean'

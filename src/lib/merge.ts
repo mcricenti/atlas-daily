@@ -3,6 +3,7 @@
  * so that nothing learned on either tablet is lost. Merging is safe to repeat:
  * merging a copy with itself, or merging the result again, changes nothing.
  */
+import { unitFinished } from './moves'
 import type { CardState } from './srs'
 import type { AnswerLog, BossResult, Explorer } from './storage'
 
@@ -75,14 +76,30 @@ export function mergeExplorer(a: Explorer, b: Explorer): Explorer {
   }
 
   const completedUnits = union(newer.completedUnits, older.completedUnits)
+  // A move back on the trail counts even if the other tablet, not moved yet, was used last.
+  const movedA = newer.again?.at ?? 0
+  const movedB = older.again?.at ?? 0
+  const again =
+    movedA === movedB && newer.again && older.again
+      ? {
+          ...newer.again,
+          units: newer.again.units.filter((u) => older.again!.units.includes(u)),
+          places: newer.again.places.filter((p) => older.again!.places.includes(p)),
+        }
+      : movedA >= movedB
+        ? newer.again
+        : older.again
+  const [here, there] = movedA >= movedB ? [newer, older] : [older, newer]
   // Don't sit on a unit the other tablet already finished.
+  const finished = (unitId: string) => unitFinished({ ...newer, completedUnits, again }, unitId)
   const currentUnitId =
-    completedUnits.includes(newer.currentUnitId) && !completedUnits.includes(older.currentUnitId)
-      ? older.currentUnitId
-      : newer.currentUnitId
+    movedA === movedB && finished(here.currentUnitId) && !finished(there.currentUnitId)
+      ? there.currentUnitId
+      : here.currentUnitId
 
   return {
     ...newer,
+    ...(again ? { again } : {}),
     currentUnitId,
     cards,
     introduced: union(newer.introduced, older.introduced),

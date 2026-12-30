@@ -2,6 +2,7 @@ import { feature, neighbors as topoNeighbors } from 'topojson-client'
 import {
   geoAlbers,
   geoAlbersUsa,
+  geoConicEqualArea,
   geoCentroid,
   geoDistance,
   geoEquirectangular,
@@ -17,7 +18,7 @@ import { CONTINENT_OF, WORLD_PLACES } from '../data/geo/worldCoords'
 export const MAP_W = 960
 export const MAP_H = 600
 
-export type MapKind = 'us' | 'world'
+export type MapKind = 'us' | 'canada' | 'world'
 export type Camera = { x: number; y: number; w: number; h: number }
 export type Bounds = [[number, number], [number, number]]
 
@@ -52,6 +53,7 @@ const BASE = import.meta.env?.BASE_URL ?? '/'
 
 const TOPO_URL: Record<MapKind, string> = {
   us: `${BASE}geo/states-10m.json`,
+  canada: `${BASE}geo/canada-provinces.json`,
   world: `${BASE}geo/countries-50m.json`,
 }
 
@@ -152,8 +154,17 @@ export function isUsFact(fact: GeoFact) {
   return fact.kind === 'state' && fact.region === 'United States'
 }
 
+/** The map a place is shown on: the U.S. states, Canada's provinces, or the world. */
+export function mapKindFor(fact: GeoFact): MapKind {
+  if (isUsFact(fact)) return 'us'
+  return fact.kind === 'province' ? 'canada' : 'world'
+}
+
+/** The name of the outlines inside each map file. */
+export const MAP_OBJECT: Record<MapKind, string> = { us: 'states', canada: 'provinces', world: 'countries' }
+
 export function shapeKeyForFact(fact: GeoFact): string | null {
-  if (isUsFact(fact)) return fact.name
+  if (isUsFact(fact) || fact.kind === 'province') return fact.name
   if (fact.kind === 'country') return countryMatchKey(fact.name)
   return null
 }
@@ -200,8 +211,7 @@ export function buildAtlas(topo: Topology, kind: MapKind, centerLon = 0): Atlas 
   const cached = atlasCache.get(cacheKey)
   if (cached) return cached
 
-  const objectName = kind === 'us' ? 'states' : 'countries'
-  const collection = topo.objects[objectName] as GeometryCollection
+  const collection = topo.objects[MAP_OBJECT[kind]] as GeometryCollection
   const features = (
     feature(topo, collection) as unknown as { features: Feature<Geometry>[] }
   ).features
@@ -216,6 +226,19 @@ export function buildAtlas(topo: Topology, kind: MapKind, centerLon = 0): Atlas 
       ],
       { type: 'FeatureCollection', features } as never,
     )
+  } else if (kind === 'canada') {
+    // The provinces fill the map, and the territories run off its top edge.
+    const provinces = features.filter((f) => (f.properties as { type?: string } | null)?.type === 'Province')
+    projection = geoConicEqualArea()
+      .parallels([49, 62])
+      .rotate([94, 0])
+      .fitExtent(
+        [
+          [24, 84],
+          [MAP_W - 24, MAP_H - 24],
+        ],
+        { type: 'FeatureCollection', features: provinces } as never,
+      )
   } else {
     projection = geoEquirectangular()
       .rotate([-centerLon, 0])
@@ -241,7 +264,7 @@ export function buildAtlas(topo: Topology, kind: MapKind, centerLon = 0): Atlas 
     const piece = mainPiece(f, path)
     const bounds = path.bounds(piece) as Bounds
     const [cx, cy] = path.centroid(piece)
-    const key = kind === 'us' ? name : countryMatchKey(name)
+    const key = kind === 'world' ? countryMatchKey(name) : name
     shapes.push({
       key,
       name,

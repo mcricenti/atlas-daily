@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { getUnit, type GeoFact } from '../data/curriculum'
-import { isUsFact } from '../lib/geoData'
+import { noteSecondLesson } from '../lib/moves'
+import { mapKindFor } from '../lib/geoData'
 import { applyGameResults, shuffle, type Deck } from '../lib/mapGames'
 import { QuizRound } from './games/QuizRound'
 import {
@@ -118,7 +119,7 @@ export function LessonPlayer({
   // Get the globe and the photos for today's new places while the first questions are up.
   useEffect(() => {
     const fresh = placeSteps(steps).filter((s) => s.kind === 'teach').map((s) => s.fact)
-    if (fresh.length) loadGlobe(isUsFact(fresh[0])).catch(() => undefined)
+    if (fresh.length) loadGlobe(mapKindFor(fresh[0])).catch(() => undefined)
     void preloadPhotos(fresh.map((f) => f.id))
     // Only for the lesson as it starts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -202,7 +203,7 @@ export function LessonPlayer({
 
   function onTeachContinue() {
     if (step.kind === 'extra') return
-    const next = markIntroduced(working, step.fact.id)
+    const next = noteSecondLesson(markIntroduced(working, step.fact.id), step.fact.id)
     setWorking(next)
     onUpdate(next)
     setTourDone(false)

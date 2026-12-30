@@ -47,11 +47,13 @@ const SHAPE_FAMILIES: string[][] = [
   ['us-nh', 'us-vt'],
   ['us-al', 'us-ms', 'us-in'],
   ['us-nm', 'us-az'],
+  ['ca-ab', 'ca-sk', 'ca-mb'],
 ]
 
 /** Names (or capitals) children swap that the spelling rules below don't catch. */
 const SOUND_FAMILIES: string[][] = [
   ['us-ia', 'us-oh', 'us-id'],
+  ['ca-ns', 'ca-nb', 'ca-nl'],
   ['sa-paraguay', 'sa-uruguay'],
   ['as-india', 'as-indonesia'],
   ['eu-estonia', 'eu-latvia', 'eu-lithuania'],
@@ -187,18 +189,21 @@ function lately(explorer: Explorer, now: number): { today: GeoFact[]; recent: Ge
   const today: GeoFact[] = []
   const recent: GeoFact[] = []
   const met = new Set(explorer.introduced)
+  const again = new Set(explorer.again?.places)
   for (const f of factsForUnit(explorer.currentUnitId, explorer)) {
-    const at = met.has(f.id) ? explorer.cards[f.id]?.introducedAt : undefined
-    if (!at) continue
+    const at = met.has(f.id) ? (explorer.cards[f.id]?.touredAt ?? explorer.cards[f.id]?.introducedAt) : undefined
+    if (!at || again.has(f.id)) continue
     if (dayKey(at) === dayKey(now)) today.push(f)
     else if (now - at < 3 * DAY) recent.push(f)
   }
   return { today, recent }
 }
 
-/** Places in the current unit that haven't been met yet, in trail order. */
+/** Places in the current unit that haven't been met yet, or are to be gone over again, in trail order. */
 function unmet(explorer: Explorer): GeoFact[] {
-  return factsForUnit(explorer.currentUnitId, explorer).filter((f) => !explorer.introduced.includes(f.id))
+  return factsForUnit(explorer.currentUnitId, explorer).filter(
+    (f) => !explorer.introduced.includes(f.id) || explorer.again?.places.includes(f.id),
+  )
 }
 
 /** The new places for today's lesson. */

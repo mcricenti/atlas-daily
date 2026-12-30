@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { getFact } from '../data/curriculum'
 import type { Visual } from '../data/tracks'
-import { FULL_CAMERA, boundsForBox, cameraFor, isUsFact } from '../lib/geoData'
+import { FULL_CAMERA, boundsForBox, cameraFor, mapKindFor } from '../lib/geoData'
 import { loadGlobe, spotTargetFor, type GlobeData } from '../lib/globe'
 import { loadPhoto, type PlacePhoto } from '../lib/placePhoto'
 import { Globe } from './Globe'
@@ -31,7 +31,7 @@ export function LandmarkStage({
   const still = Boolean(useReducedMotion())
   const atlas = useAtlas('world', visual.center ?? 0)
   const inside = visual.fills?.[0] ? getFact(visual.fills[0]) : undefined
-  const withStates = inside ? isUsFact(inside) : false
+  const globeKind = inside ? mapKindFor(inside) : 'world'
   const [globe, setGlobe] = useState<GlobeData | 'off' | null>(null)
   const [photo, setPhoto] = useState<PlacePhoto | null>(null)
   const [dive, setDive] = useState(false)
@@ -41,7 +41,7 @@ export function LandmarkStage({
 
   useEffect(() => {
     let live = true
-    loadGlobe(withStates)
+    loadGlobe(globeKind)
       .then((g) => live && setGlobe((was) => was ?? g))
       .catch(() => live && setGlobe('off'))
     void loadPhoto(id).then((p) => live && setPhoto(p))
@@ -50,7 +50,7 @@ export function LandmarkStage({
       live = false
       window.clearTimeout(t)
     }
-  }, [id, withStates])
+  }, [id, globeKind])
 
   const target = useMemo(() => {
     if (!atlas || !globe || globe === 'off' || !visual.at) return null

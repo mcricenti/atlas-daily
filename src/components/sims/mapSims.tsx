@@ -298,7 +298,7 @@ export function RideSim({ spec, onWin, say }: SimProps & Spec<'ride'>) {
   const [, win] = useOnce(onWin)
   useEffect(() => {
     let live = true
-    loadGlobe(us).then((g) => live && setData(g)).catch(() => undefined)
+    loadGlobe(us ? 'us' : 'world').then((g) => live && setData(g)).catch(() => undefined)
     return () => {
       live = false
     }

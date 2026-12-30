@@ -5,6 +5,7 @@ export const UNIT_ICONS: Record<string, string> = {
   'us-midwest': '🌽',
   'us-southwest': '🌵',
   'us-west': '🏔️',
+  'canada-provinces': '🦫',
   'starter-continents': '🌎',
   'starter-oceans': '🐳',
   'starter-home': '🏡',

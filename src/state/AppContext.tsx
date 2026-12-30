@@ -200,6 +200,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       lastBackupAt: s.lastBackupAt,
       cloud: s.cloud,
       deletedExplorerIds: s.deletedExplorerIds,
+      movesDone: s.movesDone,
     }))
     return true
   }, [])
