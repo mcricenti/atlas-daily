@@ -84,10 +84,9 @@ const US_TRUE_CONTEXT: typeof US_CONTEXT = [
 /** The Canada map only draws the provinces and territories. */
 const CANADA_CONTEXT: typeof US_CONTEXT = [
   { text: 'United States', at: [-104, 47.6] },
-  { text: 'United States', at: [-88, 44.6] },
   { text: 'Pacific Ocean', at: [-134, 49.5], water: true },
   { text: 'Atlantic Ocean', at: [-54, 43.8], water: true },
-  { text: 'Hudson Bay', at: [-85.5, 59.3], water: true },
+  { text: 'Hudson Bay', at: [-87, 59.6], water: true },
 ]
 
 type Geo = {
@@ -140,7 +139,7 @@ function buildGeo(atlas: Atlas, fact: GeoFact): Geo {
     region =
       atlas.kind === 'us' && centerLonFor(fact) === US_TRUE_LAYOUT
         ? cameraFor(shape.bounds, 1.1, 560)
-        : cameraFor(shape.bounds, 0.75, oneCountry ? 300 : 150)
+        : cameraFor(shape.bounds, atlas.kind === 'canada' ? 0.45 : 0.75, oneCountry ? 300 : 150)
     close = cameraFor(shape.bounds, 0.28, oneCountry ? 130 : 48)
   } else if (boxBounds) {
     region = cameraFor(boxBounds, 0.04, 120)
