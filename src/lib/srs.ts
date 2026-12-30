@@ -17,6 +17,10 @@ export type CardState = {
   lastReviewDay?: string
   /** The last few questions asked about this card, newest last (see lib/fresh.ts) */
   asked?: string[]
+  /** Due before its time, because it was missed in a game (no coin for the next review) */
+  early?: boolean
+  /** The most reviews in a row a coin has been paid for (see lib/coins.ts) */
+  paid?: number
 }
 
 export type Grade = 0 | 1 | 2 | 3
@@ -74,6 +78,7 @@ export function reviewCard(
   now = Date.now(),
 ): CardState {
   const next = { ...card }
+  delete next.early
 
   if (grade === 0) {
     next.repetitions = 0
@@ -114,7 +119,7 @@ export function reviewCard(
  */
 export function bringForward(card: CardState, now: number): CardState {
   const since = (now - (card.dueAt - card.interval * DAY)) / DAY
-  return { ...card, dueAt: now, interval: Math.min(card.interval, Math.max(0.25, Math.round(since * 10) / 10)) }
+  return { ...card, early: true, dueAt: now, interval: Math.min(card.interval, Math.max(0.25, Math.round(since * 10) / 10)) }
 }
 
 export function masteryLabel(card: CardState | undefined): string {

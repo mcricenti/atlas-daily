@@ -5,8 +5,6 @@ import { isUsFact } from '../lib/geoData'
 import { applyGameResults, shuffle, type Deck } from '../lib/mapGames'
 import { QuizRound } from './games/QuizRound'
 import {
-  ensureCard,
-  logAnswer,
   readAloudOn,
   recordSessionComplete,
   trophyFor,
@@ -14,31 +12,41 @@ import {
   type Explorer,
 } from '../lib/storage'
 import {
+  answerPlaceStep,
   buildBossSession,
   buildDailySession,
   buildTrickySession,
   buildUnitDrillSession,
   makeRetry,
+  markIntroduced,
   sessionMeta,
-  tierFor,
+  type DailyStep,
   type LessonStep,
   type QuestionKind,
 } from '../lib/session'
 import { answerFirstMode, type HowAnswered } from '../lib/answerFirst'
-import { noteAsked } from '../lib/fresh'
+import { NO_COINS, addCoins, lessonCoinTotal, payForTrying, type LessonCoins } from '../lib/coins'
 import { stopSpeech } from '../lib/narrator'
 import { loadGlobe } from '../lib/globe'
 import { loadPhoto, photoFor, preloadPhotos } from '../lib/placePhoto'
 import { playFanfare } from '../lib/sfx'
-import { answerCard, type Grade } from '../lib/srs'
+import { answerTrackStep, trackRetry } from '../lib/tracks'
+import { CoinChip, CoinSummary } from './Coins'
 import { Confetti } from './Confetti'
 import { PhotoPanel } from './PhotoPanel'
 import { PlaceTour } from './PlaceTour'
 import { QuestionView } from './QuestionView'
+import { TrackQuestionView } from './TrackPlayer'
 import { TrophyIcon } from './Trophy'
 
 const MAX_RETRIES = 5
 const BONUS_SIZE = 3
+const CHEERS = ['Yes!', 'You got it!', 'Nice work!', 'Exactly right!', 'Great memory!']
+
+/** The steps about places (not the extra-lesson reviews mixed in). */
+function placeSteps(steps: DailyStep[]): LessonStep[] {
+  return steps.filter((s): s is LessonStep => s.kind !== 'extra')
+}
 
 function bonusFacts(steps: LessonStep[], explorer: Explorer): GeoFact[] {
   const seen = new Map<string, GeoFact>()
@@ -50,6 +58,11 @@ function bonusFacts(steps: LessonStep[], explorer: Explorer): GeoFact[] {
 
 export type LessonMode = 'daily' | 'boss' | 'tricky' | 'unit'
 
+/** Weekly challenge prizes. */
+function trophyCoins(trophy: ReturnType<typeof trophyFor>): number {
+  return trophy === 'gold' ? 20 : trophy === 'silver' ? 12 : trophy === 'bronze' ? 6 : 0
+}
+
 type Props = {
   explorer: Explorer
   onUpdate: (explorer: Explorer) => void
@@ -57,11 +70,6 @@ type Props = {
   onStartPlacement?: (unitId: string) => void
   mode?: LessonMode
   drillUnitId?: string
-}
-
-/** Copy enough of an explorer that changing it won't touch the saved one. */
-function cloneExplorer(e: Explorer): Explorer {
-  return { ...e, cards: { ...e.cards }, introduced: [...e.introduced] }
 }
 
 export function LessonPlayer({
@@ -74,7 +82,7 @@ export function LessonPlayer({
 }: Props) {
   const boss = mode === 'boss'
   const isDrill = mode === 'tricky' || mode === 'unit'
-  const [steps, setSteps] = useState<LessonStep[]>(() => {
+  const [steps, setSteps] = useState<DailyStep[]>(() => {
     if (mode === 'boss') return buildBossSession(explorer)
     if (mode === 'tricky') return buildTrickySession(explorer)
     if (mode === 'unit' && drillUnitId) return buildUnitDrillSession(explorer, drillUnitId)
@@ -85,6 +93,7 @@ export function LessonPlayer({
   const [correctCount, setCorrectCount] = useState(0)
   const [answered, setAnswered] = useState(0)
   const [earlier, setEarlier] = useState(0)
+  const [coins, setCoins] = useState<LessonCoins>(NO_COINS)
   const [retried] = useState(() => new Set<string>())
   const [done, setDone] = useState(false)
   const [working, setWorking] = useState(explorer)
@@ -108,7 +117,7 @@ export function LessonPlayer({
 
   // Get the globe and the photos for today's new places while the first questions are up.
   useEffect(() => {
-    const fresh = steps.filter((s) => s.kind === 'teach').map((s) => s.fact)
+    const fresh = placeSteps(steps).filter((s) => s.kind === 'teach').map((s) => s.fact)
     if (fresh.length) loadGlobe(isUsFact(fresh[0])).catch(() => undefined)
     void preloadPhotos(fresh.map((f) => f.id))
     // Only for the lesson as it starts.
@@ -119,31 +128,19 @@ export function LessonPlayer({
     return () => stopSpeech()
   }, [])
 
-  function markIntroduced(next: Explorer, factId: string) {
-    if (!next.introduced.includes(factId)) {
-      next.introduced = [...next.introduced, factId]
-      const card = ensureCard(next, factId)
-      card.introducedAt = Date.now()
-    }
-  }
-
   function finish(next: Explorer, correct: number, total: number) {
-    let finished: Explorer
-    if (isDrill) {
-      finished = { ...next, trailCoins: next.trailCoins + 3 }
-    } else {
-      finished = recordSessionComplete(next)
-      if (boss) {
-        const trophy = trophyFor(correct, total)
-        finished = {
-          ...finished,
-          bosses: [...(finished.bosses ?? []), { t: Date.now(), correct, total }],
-          trailCoins:
-            finished.trailCoins +
-            (trophy === 'gold' ? 20 : trophy === 'silver' ? 12 : trophy === 'bronze' ? 6 : 0),
-        }
+    // Coins came answer by answer; the first finished lesson of the day adds some for trying.
+    const paid = payForTrying(isDrill ? next : recordSessionComplete(next), coins)
+    let finished = paid.explorer
+    if (boss) {
+      const trophy = trophyFor(correct, total)
+      finished = {
+        ...finished,
+        bosses: [...(finished.bosses ?? []), { t: Date.now(), correct, total }],
+        trailCoins: finished.trailCoins + trophyCoins(trophy),
       }
     }
+    setCoins(paid.coins)
     setWorking(finished)
     onUpdate(finished)
     setDone(true)
@@ -156,7 +153,7 @@ export function LessonPlayer({
       return
     }
     // Daily lessons end with a quick 3-question "Find it!" map bonus.
-    const facts = mode === 'daily' ? bonusFacts(steps, next) : []
+    const facts = mode === 'daily' ? bonusFacts(placeSteps(steps), next) : []
     if (facts.length > 0) {
       setBonus({
         deck: { id: 'bonus', title: 'Map bonus', facts, total: facts.length, unlocked: true },
@@ -170,40 +167,28 @@ export function LessonPlayer({
   }
 
   function onAnswer(correct: boolean, how: HowAnswered) {
-    const next = cloneExplorer(working)
-    // Drills can show places that haven't had their tour yet; those answers are
-    // only logged, so a drill never counts as learning a new place.
-    const toured = next.introduced.includes(step.fact.id)
-    if (!isDrill || toured) {
-      markIntroduced(next, step.fact.id)
-      const card = ensureCard(next, step.fact.id)
-      const elapsed = stepStartRef.current ? Date.now() - stepStartRef.current : 99999
-      const fastEasy =
-        correct && !step.retry && !boss && tierFor(card) >= 2 && elapsed < 5000
-      // Picked from the choices after "I'm not sure": right, but not remembered yet.
-      const grade: Grade = !correct ? 0 : step.retry || how === 'unsure' ? 1 : fastEasy ? 3 : 2
-      // Only a due place's first answer of the day moves its schedule; extra
-      // practice is logged but can't farm "Mastered". Misses always count.
-      next.cards[step.fact.id] = noteAsked(answerCard({ ...card }, grade), step.kind)
-    }
-    next.totalAnswered += 1
-    if (correct) next.totalCorrect += 1
-    next.log = logAnswer(next, {
-      t: Date.now(),
-      f: step.fact.id,
-      ok: correct,
-      q: step.kind,
-    })
+    const elapsed = stepStartRef.current ? Date.now() - stepStartRef.current : 99999
+    const { explorer: next, earned } =
+      step.kind === 'extra'
+        ? answerTrackStep(working, step.review, correct, how, elapsed)
+        : answerPlaceStep(working, step, correct, how, elapsed, { drill: isDrill, boss })
+    setCoins((c) => addCoins(c, earned))
     setWorking(next)
     onUpdate(next)
     setAnswered((n) => n + 1)
     if (correct) setCorrectCount((n) => n + 1)
-    if (step.fromEarlierUnit) setEarlier((n) => n + 1)
+    if (step.kind === 'extra' || step.fromEarlierUnit) setEarlier((n) => n + 1)
 
-    // A missed place comes back a few questions later, in an easier form.
-    if (!correct && !boss && !step.retry && !retried.has(step.fact.id) && retried.size < MAX_RETRIES) {
-      retried.add(step.fact.id)
-      const retry = makeRetry(step.fact, step.kind as QuestionKind)
+    // Something missed comes back a few questions later, in an easier form.
+    const id = step.kind === 'extra' ? step.review.item.id : step.fact.id
+    const secondTry = step.kind === 'extra' ? step.review.retry : step.retry
+    if (!correct && !boss && !secondTry && !retried.has(id) && retried.size < MAX_RETRIES) {
+      retried.add(id)
+      let retry: DailyStep
+      if (step.kind === 'extra') {
+        const review = trackRetry(step.review.item, next, step.review)
+        retry = { id: review.id, kind: 'extra', review }
+      } else retry = makeRetry(step.fact, step.kind as QuestionKind)
       setSteps((s) => {
         const at = Math.min(index + 4, s.length)
         return [...s.slice(0, at), retry, ...s.slice(at)]
@@ -216,8 +201,8 @@ export function LessonPlayer({
   }
 
   function onTeachContinue() {
-    const next = cloneExplorer(working)
-    markIntroduced(next, step.fact.id)
+    if (step.kind === 'extra') return
+    const next = markIntroduced(working, step.fact.id)
     setWorking(next)
     onUpdate(next)
     setTourDone(false)
@@ -315,7 +300,7 @@ export function LessonPlayer({
               ? 'Your trophy is in your Atlas. The next challenge opens in a week.'
               : 'Keep doing your daily lessons and try again next week.'
             : isDrill
-              ? 'Nice focused practice! You earned +3 Trail Coins.'
+              ? 'Nice focused practice!'
               : `That’s today’s ~${meta.minutes} minutes done. Come back tomorrow to keep these places in your memory.`}
         </p>
         <div className="mt-6 grid grid-cols-3 gap-3">
@@ -327,7 +312,8 @@ export function LessonPlayer({
             <Stat label="Old favorites" value={String(earlier)} />
           )}
         </div>
-        {!boss && <Postcards facts={[...steps].sort((a, b) => Number(b.kind === 'teach') - Number(a.kind === 'teach')).map((s) => s.fact)} />}
+        <CoinSummary coins={coins} trophy={trophyCoins(trophy)} />
+        {!boss && <Postcards facts={placeSteps(steps).sort((a, b) => Number(b.kind === 'teach') - Number(a.kind === 'teach')).map((s) => s.fact)} />}
         {needsPlacement && onStartPlacement ? (
           <>
             <p className="mt-6 text-sm font-semibold text-ocean-800">
@@ -408,6 +394,7 @@ export function LessonPlayer({
             {readAloud ? '🔊 Auto' : '🔈 Read'}
           </button>
         )}
+        <CoinChip coins={lessonCoinTotal(coins)} />
         <span className="text-sm font-bold text-ocean-900">
           {index + 1}/{steps.length}
         </span>
@@ -453,6 +440,16 @@ export function LessonPlayer({
                 </button>
               </div>
             </>
+          ) : step.kind === 'extra' ? (
+            <TrackQuestionView
+              key={step.id}
+              step={step.review}
+              cheer={CHEERS[index % CHEERS.length]}
+              readAloud={readAloud}
+              answerFirst={answerFirstMode(working.track)}
+              onAnswer={onAnswer}
+              onNext={onNext}
+            />
           ) : (
             <QuestionView
               key={step.id}

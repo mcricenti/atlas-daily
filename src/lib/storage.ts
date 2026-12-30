@@ -62,6 +62,8 @@ export type Explorer = {
   updatedAt?: number
   /** When progress was last reset or undone; older copies elsewhere are then ignored */
   resetAt?: number
+  /** The last day (YYYY-MM-DD) coins were given for finishing a lesson, so it happens once a day */
+  tryCoinDay?: string
 }
 
 /** Read-aloud is on unless a grown-up (or the child) turned it off for this explorer. */
@@ -398,7 +400,8 @@ export function markPlacementCleared(
   if (following && next.currentUnitId === unitId) {
     next.currentUnitId = following
   }
-  next.trailCoins += 10
+  // Once per stop: doing the map again is good practice, but not a second prize.
+  if (!explorer.placementClearedUnits?.includes(unitId)) next.trailCoins += 10
   return next
 }
 
@@ -445,7 +448,6 @@ export function recordSessionComplete(explorer: Explorer): Explorer {
     next.lastSessionDate = today
   }
   next.sessionsCompleted += 1
-  next.trailCoins += 5
   return maybeAdvanceUnit(next)
 }
 

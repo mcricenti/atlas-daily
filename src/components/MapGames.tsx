@@ -17,6 +17,7 @@ import {
   type GameMode,
   type GameResult,
 } from '../lib/mapGames'
+import { climbCoins, paceStep, scoreStep } from '../lib/coins'
 import type { Explorer } from '../lib/storage'
 import { Confetti } from './Confetti'
 import { DuelGame } from './games/DuelGame'
@@ -96,16 +97,18 @@ export function MapGames({ explorer, explorers, onUpdate, onBack }: Props) {
     const key = bestKey(m, deck.id)
     const oldBest = explorer.gameBests?.[key]
     let newBest = false
-    let coins = 3
+    // Coins are for getting better than before; playing again at the same level pays none.
+    let coins = 0
     if (m === 'fill' && seconds !== undefined) {
       newBest = oldBest === undefined || seconds < oldBest
       next = saveBest(next, key, seconds, true)
-      if (newBest && oldBest !== undefined) coins += 2
+      // Racing past places by skipping or guessing doesn't count as getting faster.
+      if (stars >= max / 2) coins = climbCoins(paceStep(oldBest, facts.length), paceStep(seconds, facts.length))
     } else {
       const pct = max ? Math.round((stars / max) * 100) : 0
       newBest = oldBest === undefined || pct > oldBest
       next = saveBest(next, key, pct)
-      if (stars === max) coins += 2
+      coins = climbCoins(scoreStep(oldBest), scoreStep(pct))
     }
     const findBefore = explorer.gameBests?.[bestKey('find', deck.id)] ?? 0
     const findAfter = next.gameBests?.[bestKey('find', deck.id)] ?? 0
@@ -364,7 +367,9 @@ function RoundEnd({
         {ended.seconds !== undefined && ended.best !== undefined && !ended.newBest && (
           <p className="mt-1 text-sm font-bold text-ocean-700">Best: {formatTime(ended.best)}</p>
         )}
-        <p className="mt-2 text-sm font-bold text-ocean-700">+{ended.coins} coins</p>
+        {ended.coins > 0 && (
+          <p className="mt-2 font-extrabold text-ocean-950">+{ended.coins} 🪙 for getting better</p>
+        )}
 
         {ended.expertUnlocked && (
           <p className="mt-4 rounded-2xl bg-amber/25 p-3 font-extrabold text-ocean-950">
